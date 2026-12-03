@@ -1,0 +1,65 @@
+/**
+ * Pintu masuk Web App.
+ *
+ * Frontend memanggil dengan:
+ *   fetch(URL_WEB_APP, {
+ *     method: 'POST',
+ *     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // menghindari CORS preflight
+ *     body: JSON.stringify({ action: 'anggota.cari', data: { q: 'siti' }, token: '...' })
+ *   })
+ *
+ * Respons selalu: { ok: true, data: ... }  atau  { ok: false, error: 'pesan', code: 'KODE' }
+ */
+
+const BATAS_UKURAN_BODY = 20000;
+
+function api_rute_() {
+  return {
+    'ref.wilayah': function () { return ref_wilayah(); },
+    'ref.sekolah': function (d) { return ref_sekolah(d); },
+
+    'anggota.daftar': function (d) { return anggota_daftar(d); },
+    'anggota.cari': function (d) { return anggota_cari(d); },
+    'anggota.login': function (d) { return anggota_login(d); },
+    'anggota.saya': function (d, req) { return anggota_saya(req.token); },
+    'anggota.ubah': function (d, req) { return anggota_ubah(d, req.token); },
+    'anggota.gantiSandi': function (d, req) { return anggota_gantiSandi(d, req.token); },
+    'anggota.setujuiData': function (d, req) { return anggota_setujuiData(d, req.token); },
+    'anggota.keluar': function (d, req) { sesi_hapus(req.token); return true; },
+  };
+}
+
+function doPost(e) {
+  let keluaran;
+  REF_PETA_SEKOLAH_ = null; // memo per permintaan
+  try {
+    const isi = (e && e.postData && e.postData.contents) || '';
+    if (isi.length > BATAS_UKURAN_BODY) throw new AppError('Permintaan terlalu besar.', 'VALIDASI');
+    let req;
+    try {
+      req = JSON.parse(isi || '{}');
+    } catch (err) {
+      throw new AppError('Format permintaan tidak valid.', 'VALIDASI');
+    }
+    const rute = api_rute_();
+    const handler = Object.prototype.hasOwnProperty.call(rute, req.action) ? rute[req.action] : null;
+    if (!handler) throw new AppError('Aksi tidak dikenal.', 'AKSI');
+    const data = req.data && typeof req.data === 'object' ? req.data : {};
+    keluaran = { ok: true, data: handler(data, req) };
+  } catch (err) {
+    if (err && err.isAppError) {
+      keluaran = { ok: false, error: err.message, code: err.code };
+    } else {
+      console.error(err && err.stack ? err.stack : err);
+      keluaran = { ok: false, error: 'Terjadi kesalahan di server. Coba lagi nanti.', code: 'SERVER' };
+    }
+  }
+  return ContentService.createTextOutput(JSON.stringify(keluaran)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Cek cepat bahwa Web App hidup: buka URL Web App di browser. */
+function doGet() {
+  return ContentService
+    .createTextOutput(JSON.stringify({ ok: true, data: { layanan: 'API KKGK-SD DKI Jakarta', waktu: new Date() } }))
+    .setMimeType(ContentService.MimeType.JSON);
+}

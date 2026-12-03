@@ -1,0 +1,8 @@
+{
+  "name": "website-kkgk",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "push": "npm test && clasp push"
+  }
+}

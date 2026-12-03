@@ -1,0 +1,127 @@
+# Memasang & Men-deploy Apps Script
+
+Semua langkah dilakukan dengan **akun Google KKGK**.
+
+## 1. Pasang kode (salin-tempel)
+
+1. Buat spreadsheet baru di akun KKGK, lalu buka **Ekstensi → Apps Script**.
+2. Di editor, buat file sesuai isi folder `apps-script/`. Nama file di editor tidak perlu berakhiran `.gs`:
+   `Config`, `Util`, `Db`, `Setup`, `Referensi`, `Sesi`, `Anggota`, `Migrasi`, `Api`.
+   Hapus isi bawaan `Code.gs`, atau ganti namanya menjadi salah satu file di atas.
+3. **Setelan proyek** (ikon roda gigi):
+   - Zona waktu: **(GMT+07:00) Jakarta**
+   - Centang **Tampilkan file manifes "appsscript.json" di editor**, lalu salin isi `apps-script/appsscript.json`.
+4. Simpan.
+
+### Alternatif: unggah otomatis dengan clasp (disarankan)
+
+Dengan clasp, semua file di `apps-script/` diunggah sekaligus, dan tes lokal dijalankan dulu sebelum mengunggah.
+
+**Penting:**
+- `clasp push` **menimpa seluruh isi proyek Apps Script**. File yang tidak ada di `apps-script/` (misalnya `Code.gs` bawaan) akan terhapus, dan perubahan yang dibuat langsung di editor web akan hilang. Setelah memakai clasp, ubah kode **hanya lewat repo ini**.
+- `clasp login` menyimpan token akun KKGK di `C:\Users\<nama>\.clasprc.json`. Jangan bagikan file itu. Jalankan `clasp logout` kalau komputer dipakai bersama.
+
+**Persiapan (sekali saja):**
+
+1. Buka <https://script.google.com/home/usersettings> dengan **akun KKGK**, lalu aktifkan **Google Apps Script API**.
+2. Pasang clasp di komputer (butuh Node.js):
+   ```powershell
+   npm install -g @google/clasp
+   ```
+3. Login dengan akun KKGK. Browser akan terbuka untuk memilih akun:
+   ```powershell
+   clasp login
+   ```
+4. Ambil **Script ID**: buka editor Apps Script, klik **Setelan proyek** (ikon roda gigi), lalu salin **ID Skrip**.
+5. Di folder proyek, salin `.clasp.json.example` menjadi `.clasp.json`, lalu ganti `GANTI_DENGAN_SCRIPT_ID` dengan ID tadi. File `.clasp.json` sudah dikecualikan dari git, jadi tidak akan ikut ter-commit.
+
+**Setiap kali kode berubah:**
+
+```powershell
+npm run push
+```
+
+Perintah ini menjalankan semua tes lokal dulu. Kalau ada tes yang gagal, kode **tidak diunggah**. Kalau clasp bertanya soal manifest (`appsscript.json`), jawab **y**.
+
+Setelah mengunggah, Web App **belum** memakai kode baru. Lanjutkan dengan langkah "Saat memperbarui kode" di bagian 3.
+
+## 2. Buat struktur sheet (tahap 1)
+
+1. Pilih fungsi **`setupSheets`** di toolbar, lalu klik **Jalankan**.
+2. Pertama kali dijalankan, Google akan meminta izin. Pilih akun KKGK → *Lanjutan* → *Buka proyek (tidak aman)* → *Izinkan*. Peringatan ini muncul karena skrip belum diverifikasi Google dan wajar untuk skrip milik sendiri.
+3. Periksa **Log eksekusi**. Setiap sheet harus berstatus `[BARU]` atau `[OK]`.
+4. Isi sheet `wilayah` dan `sekolah` (lihat [struktur-sheet.md](struktur-sheet.md)), lalu jalankan **`periksaDataReferensi`** sampai lognya `Data referensi OK.`
+
+`setupSheets` aman dijalankan ulang kapan saja, misalnya setelah kode diperbarui dan ada kolom baru.
+
+### Anggota yang diisi manual
+
+Baris anggota yang diketik langsung di sheet belum punya nomor dengan digit cek, kata sandi, dan status. Isi minimal `nama`, `hp`, dan `npsn` (atau `nama_sekolah` + `wilayah_sudin` + `kecamatan`). `no_anggota` dan `email` boleh diisi atau dikosongkan. Lalu:
+
+1. Jalankan **`periksaAnggotaManual`**. Fungsi ini hanya membuat laporan di Log eksekusi dan tidak mengubah apa pun:
+   - **BERMASALAH**: baris yang tidak akan diproses (HP/email ganda, HP tidak valid, NPSN tidak ada, format nomor tidak dikenali). Perbaiki langsung di sheet.
+   - **CATATAN**: perubahan nomor (misalnya `KKGK-2025-000001 → KKGK-2025-00001-4`), nomor baru untuk baris tanpa nomor, email kosong, dan peringatan kalau nomor urut pernah dimulai ulang di tahun berbeda.
+2. Ulangi sampai bagian BERMASALAH kosong, atau sampai sisanya memang mau Anda tunda.
+3. Jalankan **`lengkapiAnggotaManual`**. Baris valid mendapat nomor format resmi, HP `08…`, status `aktif`, dan sandi awal 4 digit terakhir HP. Fungsi ini aman dijalankan ulang, karena baris yang sudah lengkap dilewati.
+
+Anggota hasil input manual belum pernah menyetujui pemrosesan data pribadi. Saat login pertama, mereka diminta menyetujuinya dulu, lalu mengganti sandi, sebelum bisa mengubah data.
+
+## 3. Deploy Web App
+
+1. **Deploy → Deployment baru** → jenis **Aplikasi web**.
+2. *Jalankan sebagai*: **Saya (akun KKGK)**. *Yang memiliki akses*: **Siapa saja**.
+3. Salin **URL Web App** (`https://script.google.com/macros/s/…/exec`). Hanya URL ini yang nanti dimasukkan ke konfigurasi frontend.
+4. Uji dengan membuka URL itu di browser. Hasilnya harus `{"ok":true,...}`.
+
+**Saat memperbarui kode:** gunakan **Deploy → Kelola deployment → edit (pensil) → Versi: Versi baru**. Jangan membuat deployment baru, karena URL-nya akan berubah.
+
+## 4. Kontrak API (untuk frontend tahap 4)
+
+```js
+const res = await fetch(URL_WEB_APP, {
+  method: 'POST',
+  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({ action, data, token }),
+});
+const { ok, data, error, code } = await res.json();
+```
+
+| `action` | `data` | Token | Hasil |
+|---|---|---|---|
+| `ref.wilayah` | – | – | `[{nama, kecamatan:[{nama, kelurahan:[…]}]}]` |
+| `ref.sekolah` | `wilayah_sudin, kecamatan, kelurahan?, status?` | – | `[{npsn, nama, status, kelurahan}]` |
+| `anggota.daftar` | `nama, hp, email, persetujuan:true` + (`npsn` **atau** `nama_sekolah, wilayah_sudin, kecamatan, kelurahan?`) | – | `{no_anggota, nama, unit_kerja, wilayah_sudin, pesan}` |
+| `anggota.cari` | `q` (≥3 huruf, atau diawali `KKGK-`) | – | `{hasil:[{no_anggota, nama, unit_kerja, wilayah_sudin}], lebih_banyak, pesan}` |
+| `anggota.login` | `no_anggota, sandi` | – | `{token, wajib_persetujuan, wajib_ganti_sandi, profil}` |
+| `anggota.saya` | – | ✔ | `profil` |
+| `anggota.setujuiData` | `setuju: true` | ✔ | `{pesan}` |
+| `anggota.gantiSandi` | `sandi_lama, sandi_baru` | ✔ | `{pesan}` |
+| `anggota.ubah` | yang berubah saja: `nama, hp, email`, dan/atau sekolah (format sama dengan daftar) | ✔ | `{profil, pesan}` |
+| `anggota.keluar` | – | ✔ | `true` |
+
+Kode error (`code`) yang perlu ditangani frontend:
+
+- `DUPLIKAT`: arahkan ke halaman Daftar Anggota.
+- `SESI`: arahkan ke halaman login.
+- `WAJIB_PERSETUJUAN`: tampilkan centang persetujuan data pribadi (dengan tautan kebijakan privasi), lalu panggil `anggota.setujuiData`.
+- `WAJIB_GANTI_SANDI`: arahkan ke form ganti sandi.
+
+Setelah login, periksa `wajib_persetujuan` lalu `wajib_ganti_sandi` (urutannya begitu), supaya anggota langsung diarahkan tanpa harus menunggu error.
+- `TERKUNCI`, `LOGIN_GAGAL`, `NONAKTIF`, `VALIDASI`: tampilkan `error` apa adanya.
+- `SIBUK`, `SERVER`: minta pengguna mencoba lagi.
+
+Catatan untuk form pendaftaran:
+
+- Kolom email **wajib**. Beri keterangan *"Tuliskan email aktif yang masih Anda gunakan."*
+- Kolom HP menerima `08…`, `+62…`, atau `62…`, dengan atau tanpa spasi/strip.
+- Centang persetujuan data pribadi harus mengirim nilai boolean `true` dan menautkan ke halaman kebijakan privasi.
+
+## 5. Tes lokal
+
+Kode di `apps-script/` diuji di komputer dengan layanan Google tiruan:
+
+```
+npm test
+```
+
+Tes ini tidak menggantikan uji coba di Apps Script sungguhan setelah deploy.

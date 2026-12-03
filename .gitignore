@@ -1,0 +1,7 @@
+# Kredensial clasp & rahasia lain — jangan pernah di-commit
+.clasprc.json
+.clasp.json
+*.credentials.json
+credentials.json
+.env
+node_modules/
