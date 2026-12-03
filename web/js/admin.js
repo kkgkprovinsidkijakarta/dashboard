@@ -249,6 +249,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (k.boleh_ubah && (k.status === 'diajukan' || k.status === 'ditolak')) {
       tombol.push(el('button', { class: kecil, type: 'button', onclick: () => bukaForm(k) }, k.status === 'ditolak' ? 'Perbaiki & ajukan ulang' : 'Ubah'));
     }
+    if (k.boleh_ubah && (k.status === 'diajukan' || k.status === 'disetujui')) {
+      tombol.push(el('button', { class: k.ada_ttd ? kecil : 'tombol tombol-kecil', type: 'button', onclick: () => bukaTtd(k) }, k.ada_ttd ? 'Tanda tangan ✓' : 'Unggah tanda tangan'));
+    }
     if (k.status === 'disetujui') {
       tombol.push(el('button', { class: kecil, type: 'button', onclick: () => tampilLink(k) }, 'Link & QR'));
       tombol.push(el('button', { class: kecil, type: 'button', onclick: (ev) => muatRekap(k, ev.currentTarget) }, 'Rekap hadir'));
@@ -403,6 +406,105 @@ document.addEventListener('DOMContentLoaded', () => {
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- Tanda tangan sertifikat ----------
+  function muatGambarBerkas(file) {
+    return new Promise((ok, gagal) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); gagal(new Error('Berkas bukan gambar yang dapat dibaca.')); };
+      img.src = url;
+    });
+  }
+
+  /** Latar putih → transparan, dipotong sekitar coretan, maks. 800×300 px, keluaran PNG. */
+  async function olahTtd(file) {
+    if (!/^image\/(png|jpeg)$/.test(file.type)) throw new Error('Pilih gambar PNG atau JPG.');
+    if (file.size > 8 * 1024 * 1024) throw new Error('Gambar terlalu besar (maks. 8 MB).');
+    const img = await muatGambarBerkas(file);
+    const skala = Math.min(1, 1600 / img.naturalWidth, 1000 / img.naturalHeight);
+    const w = Math.round(img.naturalWidth * skala), h = Math.round(img.naturalHeight * skala);
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h);
+    const p = data.data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const terang = (p[i] + p[i + 1] + p[i + 2]) / 3;
+        if (p[i + 3] < 40 || terang > 210) { p[i + 3] = 0; continue; }
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) throw new Error('Tidak ada coretan tanda tangan yang terbaca. Gunakan tinta gelap di atas kertas putih.');
+    ctx.putImageData(data, 0, 0);
+    const pad = 8;
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+    x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+    const lw = x1 - x0 + 1, lh = y1 - y0 + 1;
+    const s2 = Math.min(1, 800 / lw, 300 / lh);
+    const keluar = document.createElement('canvas');
+    keluar.width = Math.round(lw * s2); keluar.height = Math.round(lh * s2);
+    keluar.getContext('2d').drawImage(cv, x0, y0, lw, lh, 0, 0, keluar.width, keluar.height);
+    const hasil = keluar.toDataURL('image/png');
+    if (hasil.length * 0.75 > 150 * 1024) throw new Error('Hasil gambar masih terlalu besar. Potong gambar agar hanya berisi tanda tangan.');
+    return hasil;
+  }
+
+  function bukaTtd(k) {
+    let siap = null;
+    const pratinjau = el('div', { class: 'kotak-ttd' }, el('span', { class: 'memuat' }, 'Memuat tanda tangan…'));
+    const input = el('input', { id: 'ttd-berkas', type: 'file', accept: 'image/png,image/jpeg' });
+    const tombolUnggah = el('button', { class: 'tombol', type: 'button', disabled: true }, 'Simpan tanda tangan');
+    const isiPratinjau = (src, ket) => pratinjau.replaceChildren(
+      src ? el('img', { src: src, alt: 'Tanda tangan ' + k.penandatangan_nama }) : null,
+      el('div', { class: 'bantuan' }, ket));
+
+    input.addEventListener('change', async () => {
+      siap = null;
+      tombolUnggah.disabled = true;
+      if (!input.files[0]) return;
+      try {
+        siap = await olahTtd(input.files[0]);
+        isiPratinjau(siap, 'Pratinjau (latar putih dibuat transparan). Klik Simpan bila sudah sesuai.');
+        tombolUnggah.disabled = false;
+      } catch (e) { pesan(kotakPesan, e.message, 'galat'); }
+    });
+    tombolUnggah.addEventListener('click', async () => {
+      if (!siap) return;
+      await sibuk(tombolUnggah, 'Menyimpan…', async () => {
+        try {
+          await api('admin.unggahTtd', { id_kegiatan: k.id_kegiatan, png: siap });
+          k.ada_ttd = true;
+          pesan(kotakPesan, 'Tanda tangan untuk "' + k.judul + '" tersimpan.', 'sukses');
+          isiPratinjau(siap, 'Tanda tangan tersimpan.');
+          input.value = '';
+          siap = null;
+          muatKegiatan();
+        } catch (e) { galat(e); }
+      });
+      tombolUnggah.disabled = true;
+    });
+
+    bukaPanelHadir('Tanda tangan sertifikat: ' + k.judul,
+      el('p', { class: 'sub' }, 'Penandatangan: ' + k.penandatangan_nama + ' (' + k.penandatangan_jabatan + '). ' +
+        'Gunakan foto/pindaian tanda tangan bertinta gelap di atas kertas putih. Gambar disimpan privat di Drive KKGK dan hanya tampil di sertifikat peserta.'),
+      pratinjau,
+      el('div', { class: 'isian' }, el('label', { for: 'ttd-berkas' }, k.ada_ttd ? 'Ganti dengan gambar baru (PNG/JPG)' : 'Pilih gambar (PNG/JPG)'), input),
+      el('div', { class: 'aksi' }, tombolUnggah));
+
+    if (k.ada_ttd) {
+      api('admin.lihatTtd', { id_kegiatan: k.id_kegiatan })
+        .then((r) => { if (!siap) isiPratinjau(r.ttd, 'Tanda tangan saat ini.'); })
+        .catch((e) => { isiPratinjau('', ''); galat(e); });
+    } else {
+      isiPratinjau('', 'Belum ada tanda tangan. Peserta belum bisa mengunduh sertifikat sebelum tanda tangan diunggah.');
+    }
   }
 
   function jenisTerpilih() { return document.querySelector('input[name="fk-jenis"]:checked').value; }

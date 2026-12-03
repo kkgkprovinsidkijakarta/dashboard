@@ -147,6 +147,20 @@ Aturan: daftar hadir hanya terbuka untuk kegiatan `disetujui`, pada tanggal kegi
 
 Tautan untuk peserta: `hadir.html?k=<id_kegiatan>`. Di panel admin, kegiatan yang disetujui punya tombol **Link & QR** dan **Rekap hadir** (termasuk unduh CSV).
 
+**Aksi sertifikat (tahap 7):**
+
+| `action` | `data` | Siapa | Hasil |
+|---|---|---|---|
+| `anggota.riwayat` | – | anggota (login) | riwayat pelatihan: `hari_hadir, jumlah_hari, status_sertifikat, kode` |
+| `anggota.sertifikat` | `id_kegiatan` | anggota (login), hanya bila `tersedia` | isi sertifikat + `kode` + `ttd` (data URL PNG); PDF dibuat di browser |
+| `sertifikat.verifikasi` | `kode` | publik | `{sah: true, nama, judul, tanggal, jp, penyelenggara, tanggal_terbit}` atau `{sah: false}` |
+| `admin.unggahTtd` | `id_kegiatan, png` (data URL PNG, maks. 150 KB) | penyelenggara / pusat | tanda tangan disimpan di Drive; berkas lama dibuang ke sampah |
+| `admin.lihatTtd` | `id_kegiatan` | penyelenggara / pusat | `ttd` untuk pratinjau |
+
+`status_sertifikat`: `tersedia`, `belum_selesai` (baru bisa mulai hari setelah tanggal selesai), `tidak_lengkap` (tidak hadir di semua hari), `menunggu_ttd`, `batal`. Sertifikat hanya untuk **anggota**. Kode `SRT-<tahun kegiatan>-<6 karakter>` dibuat saat unduhan pertama dan dicatat di sheet `sertifikat`. Untuk membatalkan sertifikat, hapus barisnya di sheet itu.
+
+Tanda tangan disimpan di folder Drive **"KKGK - Tanda Tangan Sertifikat (PRIVAT, jangan dibagikan)"** milik akun KKGK. Folder ini dibuat otomatis saat unggahan pertama, dan ID-nya disimpan di Script Properties `TTD_FOLDER_ID`. **Jangan bagikan folder ini.**
+
 Semua penulisan ke sheet menambahkan `'` di depan teks yang diawali `= + - @`, supaya isian pengguna tidak dijalankan sebagai rumus.
 
 Kode error (`code`) yang perlu ditangani frontend:

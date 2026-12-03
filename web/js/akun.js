@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const { api, pesan, sibuk, sesi, wilayahSingkat, buatPemilihSekolah } = window.KKGK;
+  const { api, el, pesan, sibuk, sesi, wilayahSingkat, buatPemilihSekolah, sertifikat } = window.KKGK;
   const $ = (id) => document.getElementById(id);
   const kotakPesan = $('pesan');
   let profil = null;
@@ -59,9 +59,62 @@ document.addEventListener('DOMContentLoaded', () => {
     $('p-unit').textContent = profil.nama_sekolah || '-';
     $('p-kecamatan').textContent = [profil.kelurahan, profil.kecamatan].filter(Boolean).join(', ') || '-';
     $('p-wilayah').textContent = wilayahSingkat(profil.wilayah_sudin) || '-';
+    $('panel-riwayat').hidden = perluSetuju || perluSandi;
+    if (!perluSetuju && !perluSandi) muatRiwayat();
     if (!profil.email && !perluSetuju && !perluSandi) {
       pesan(kotakPesan, 'Email Anda belum tercatat. Mohon lengkapi email aktif di bawah.', 'info');
     }
+  }
+
+  // ---- Riwayat pelatihan & sertifikat
+  const KET_SERTIFIKAT = {
+    belum_selesai: 'Sertifikat tersedia setelah kegiatan selesai.',
+    tidak_lengkap: 'Tidak mendapat sertifikat: belum hadir di semua hari kegiatan.',
+    menunggu_ttd: 'Menunggu penyelenggara mengunggah tanda tangan.',
+    batal: 'Kegiatan dibatalkan.',
+  };
+  let riwayatDimuat = false;
+
+  async function muatRiwayat() {
+    if (riwayatDimuat) return;
+    riwayatDimuat = true;
+    try {
+      const daftar = await api('anggota.riwayat');
+      if (!daftar.length) {
+        $('riwayat-isi').replaceChildren(el('p', { class: 'sub' }, 'Belum ada pelatihan yang tercatat. Kehadiran tercatat saat Anda mengisi daftar hadir kegiatan dengan nomor anggota.'));
+        return;
+      }
+      $('riwayat-isi').replaceChildren(el('ul', { class: 'daftar-riwayat' }, daftar.map(itemRiwayat)));
+    } catch (e) {
+      riwayatDimuat = false;
+      if (!tanganiGalat(e)) $('riwayat-isi').replaceChildren();
+    }
+  }
+
+  function itemRiwayat(r) {
+    const hadir = r.jumlah_hari > 1 ? ' · hadir ' + r.hari_hadir + ' dari ' + r.jumlah_hari + ' hari' : '';
+    const aksi = r.status_sertifikat === 'tersedia'
+      ? el('button', { class: 'tombol tombol-kecil', type: 'button', onclick: (ev) => unduhSertifikat(r, ev.currentTarget) }, 'Unduh sertifikat (PDF)')
+      : el('span', { class: 'bantuan' }, KET_SERTIFIKAT[r.status_sertifikat] || '');
+    return el('li', {},
+      el('strong', {}, r.judul),
+      el('div', { class: 'bantuan' }, sertifikat.rentangTgl(r.tanggal_mulai, r.tanggal_selesai) + ' · ' + r.jp + ' JP · ' + sertifikat.penyelenggara(r) + hadir),
+      r.kode ? el('div', { class: 'bantuan' }, 'Kode sertifikat: ' + r.kode) : null,
+      el('div', { class: 'aksi', style: 'margin-top:6px' }, aksi));
+  }
+
+  async function unduhSertifikat(r, tombol) {
+    pesan(kotakPesan, '');
+    await sibuk(tombol, 'Menyiapkan PDF…', async () => {
+      try {
+        const s = await api('anggota.sertifikat', { id_kegiatan: r.id_kegiatan });
+        const pdf = await sertifikat.buatPdf(s);
+        sertifikat.unduh(pdf, 'Sertifikat-' + s.kode + '.pdf');
+        if (!r.kode) { riwayatDimuat = false; muatRiwayat(); }
+      } catch (e) {
+        if (!tanganiGalat(e)) pesan(kotakPesan, e.message, 'galat');
+      }
+    });
   }
 
   // ---- Persetujuan

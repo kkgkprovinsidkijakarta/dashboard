@@ -10,6 +10,8 @@
   <script src="js/api.js" defer></script>
   <script src="js/ui.js" defer></script>
   <script src="js/pemilih-sekolah.js" defer></script>
+  <script src="js/vendor/qrcode.js" defer></script>
+  <script src="js/sertifikat.js" defer></script>
   <script src="js/akun.js" defer></script>
 </head>
 <body>
@@ -85,6 +87,12 @@
           <button class="tombol" type="submit" id="tombol-simpan">Simpan perubahan</button>
         </div>
       </form>
+    </section>
+
+    <section id="panel-riwayat" class="kartu" hidden>
+      <h2>Riwayat pelatihan &amp; sertifikat</h2>
+      <p class="sub">Arsip dimulai sejak sistem ini diluncurkan. Pelatihan sebelumnya tidak tercatat di sini.</p>
+      <div id="riwayat-isi"><p class="memuat">Memuat…</p></div>
     </section>
 
     <div class="aksi">

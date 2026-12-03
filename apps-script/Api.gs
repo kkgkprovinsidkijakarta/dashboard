@@ -11,7 +11,7 @@
  * Respons selalu: { ok: true, data: ... }  atau  { ok: false, error: 'pesan', code: 'KODE' }
  */
 
-const BATAS_UKURAN_BODY = 20000;
+const BATAS_UKURAN_BODY = 250000; // cukup untuk unggah tanda tangan PNG (maks. 150 KB)
 
 function api_rute_() {
   return {
@@ -55,6 +55,13 @@ function api_rute_() {
     'kehadiran.hadir': function (d) { return hadir_catat(d); },
     'admin.rekapKehadiran': function (d, req) { return hadir_rekap(d, req.token); },
     'admin.hapusKehadiran': function (d, req) { return hadir_hapus(d, req.token); },
+
+    // Sertifikat (tahap 7)
+    'anggota.riwayat': function (d, req) { return sert_riwayat(req.token); },
+    'anggota.sertifikat': function (d, req) { return sert_ambil(d, req.token); },
+    'sertifikat.verifikasi': function (d) { return sert_verifikasi(d); },
+    'admin.unggahTtd': function (d, req) { return sert_unggahTtd(d, req.token); },
+    'admin.lihatTtd': function (d, req) { return sert_lihatTtd(d, req.token); },
   };
 }
 

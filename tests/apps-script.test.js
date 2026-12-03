@@ -87,6 +87,22 @@ function buatLingkungan() {
         setProperty: (k, v) => { props.set(k, v); },
       }),
     },
+    DriveApp: (() => {
+      const files = new Map();
+      let n = 0;
+      const buatFile = (blob) => {
+        const id = 'file' + (++n);
+        const f = { getId: () => id, getBlob: () => blob, setTrashed: (v) => { f.trashed = v; }, trashed: false };
+        files.set(id, f);
+        return f;
+      };
+      return {
+        _files: files,
+        createFolder: () => ({ getId: () => 'folder1', createFile: buatFile }),
+        getFolderById: () => ({ getId: () => 'folder1', createFile: buatFile }),
+        getFileById: (id) => { if (!files.has(id)) throw new Error('tidak ada'); return files.get(id); },
+      };
+    })(),
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     ContentService: {
       MimeType: { JSON: 'json' },
@@ -97,6 +113,9 @@ function buatLingkungan() {
       Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => Array.from(new Int8Array(crypto.createHash('sha256').update(s, 'utf8').digest())),
       getUuid: () => crypto.randomUUID(),
+      base64Decode: (b) => Array.from(new Int8Array(Buffer.from(b, 'base64'))),
+      base64Encode: (a) => Buffer.from(Uint8Array.from(a, (x) => x & 0xff)).toString('base64'),
+      newBlob: (bytes, type, name) => ({ getBytes: () => bytes, type, name }),
       formatDate: (d, tz, pola) => {
         const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
           timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -108,7 +127,7 @@ function buatLingkungan() {
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Kehadiran', 'Impor', 'Api'].forEach((f) => {
+  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Kehadiran', 'Sertifikat', 'Impor', 'Api'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), ctx, { filename: f + '.gs' });
   });
   const call = (action, data, token) => JSON.parse(
@@ -802,6 +821,86 @@ test('hadir: rekap sesuai lingkup admin dan hapus kehadiran tidak sah', () => {
   // Setelah dihapus, orangnya bisa absen sendiri lagi
   assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.seribu }).ok, true);
   assert.ok(env.ctx.db_baca('log').rows.some((r) => r[2] === 'kehadiran.hapus'));
+});
+
+// ---------- Sertifikat (tahap 7) ----------
+
+const PNG_KECIL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+function siapSertifikat() {
+  const s = siapHadir();
+  const { env, no, hariIni, tPusat } = s;
+  const id = hariIni.id_kegiatan; // 2 hari: hari ini & besok
+  // Eka hadir di kedua hari, Dodi hanya hari pertama
+  env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.manual });
+  env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.seribu });
+  const besok = s.tgl(1);
+  env.ctx.db_tambah('kehadiran', { id_kegiatan: id, tanggal_sesi: besok, no_anggota: no.manual, waktu_absen: new Date() });
+  const geser = () => { // jadikan kegiatan sudah lewat: mundurkan semua tanggal 3 hari
+    const mundur = (t) => s.tgl(Math.round((env.ctx.hariDariTanggal(t) - env.ctx.hariDariTanggal(env.ctx.hariIniJakarta()))) - 3);
+    const tk = env.ctx.db_baca('kegiatan');
+    const k = env.ctx.kegiatan_temukan_(tk, id);
+    env.ctx.db_ubah(tk, k.noBaris, { tanggal_mulai: s.tgl(-3), tanggal_selesai: s.tgl(-2) });
+    const th = env.ctx.db_baca('kehadiran');
+    th.rows.forEach((r, i) => env.ctx.db_ubah(th, i + 2, { tanggal_sesi: mundur(r[th.kol.tanggal_sesi]) }));
+  };
+  const tEka = env.call('anggota.login', { no_anggota: no.manual, sandi: '0005' }).data.token;
+  const tDodi = env.call('anggota.login', { no_anggota: no.seribu, sandi: '0004' }).data.token;
+  return { ...s, id, geser, tEka, tDodi, tPusat };
+}
+
+test('sertifikat: syarat selesai, hadir semua hari, dan tanda tangan', () => {
+  const { env, id, geser, tEka, tDodi, tPusat, tKota } = siapSertifikat();
+  let r = env.call('anggota.riwayat', {}, tEka);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.data.length, 1);
+  assert.equal(r.data[0].status_sertifikat, 'belum_selesai');
+  assert.equal(r.data[0].hari_hadir, 2);
+  assert.equal(env.call('anggota.sertifikat', { id_kegiatan: id }, tEka).code, 'VALIDASI');
+
+  geser();
+  assert.equal(env.call('anggota.riwayat', {}, tEka).data[0].status_sertifikat, 'menunggu_ttd');
+  assert.equal(env.call('anggota.riwayat', {}, tDodi).data[0].status_sertifikat, 'tidak_lengkap');
+
+  // Unggah tanda tangan: hanya penyelenggara/pusat, hanya PNG
+  assert.equal(env.call('admin.unggahTtd', { id_kegiatan: id, png: PNG_KECIL }, tKota).code, 'AKSES');
+  assert.equal(env.call('admin.unggahTtd', { id_kegiatan: id, png: 'data:image/png;base64,AAAA' }, tPusat).code, 'VALIDASI');
+  assert.equal(env.call('admin.unggahTtd', { id_kegiatan: id, png: 'data:image/jpeg;base64,AAAA' }, tPusat).code, 'VALIDASI');
+  const u = env.call('admin.unggahTtd', { id_kegiatan: id, png: PNG_KECIL }, tPusat);
+  assert.equal(u.ok, true, u.error);
+  assert.equal(env.call('admin.lihatTtd', { id_kegiatan: id }, tPusat).data.ttd, PNG_KECIL);
+  assert.equal(env.call('admin.daftarKegiatan', {}, tPusat).data.find((k) => k.id_kegiatan === id).ada_ttd, true);
+  assert.equal(env.call('kehadiran.info', { id_kegiatan: id }).data.ttd_file_id, undefined);
+  // Ganti tanda tangan: berkas lama dibuang ke sampah
+  env.call('admin.unggahTtd', { id_kegiatan: id, png: PNG_KECIL }, tPusat);
+  assert.equal(env.ctx.DriveApp._files.get('file1').trashed, true);
+
+  const s1 = env.call('anggota.sertifikat', { id_kegiatan: id }, tEka);
+  assert.equal(s1.ok, true, s1.error);
+  assert.match(s1.data.kode, /^SRT-\d{4}-[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(s1.data.nama, 'Eka Manual');
+  assert.equal(s1.data.ttd, PNG_KECIL);
+  assert.equal(s1.data.hp, undefined);
+  // Unduhan berikutnya: kode sama, tidak menambah baris
+  assert.equal(env.call('anggota.sertifikat', { id_kegiatan: id }, tEka).data.kode, s1.data.kode);
+  assert.equal(env.ctx.db_baca('sertifikat').rows.length, 1);
+  assert.equal(env.call('anggota.riwayat', {}, tEka).data[0].kode, s1.data.kode);
+  assert.match(env.call('anggota.sertifikat', { id_kegiatan: id }, tDodi).error, /semua hari/);
+  assert.equal(env.call('anggota.riwayat', {}).code, 'SESI');
+
+  // Verifikasi publik
+  const v = env.call('sertifikat.verifikasi', { kode: ' ' + s1.data.kode.toLowerCase() + ' ' });
+  assert.equal(v.data.sah, true);
+  assert.equal(v.data.nama, 'Eka Manual');
+  assert.equal(v.data.jp, s1.data.jp);
+  assert.equal(v.data.no_anggota, undefined);
+  assert.equal(env.call('sertifikat.verifikasi', { kode: 'SRT-2026-ZZZZZZ' }).data.sah, false);
+  assert.equal(env.call('sertifikat.verifikasi', { kode: '=1+1' }).data.sah, false);
+  // Nama dikoreksi → sertifikat & verifikasi ikut benar
+  const ta = env.ctx.db_baca('anggota');
+  const a = env.ctx.anggota_temukan_(ta, s1.data.no_anggota);
+  env.ctx.db_ubah(ta, a.noBaris, { nama: 'Eka Manual, S.Pd.' });
+  assert.equal(env.call('sertifikat.verifikasi', { kode: s1.data.kode }).data.nama, 'Eka Manual, S.Pd.');
 });
 
 // ---------- Impor pengurus (data contoh buatan) ----------

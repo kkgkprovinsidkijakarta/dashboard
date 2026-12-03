@@ -129,3 +129,16 @@ dl.ringkas dd { margin: 0; font-weight: 500; }
 .draf { background: #fff8c5; border: 1px solid #d4a72c; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
 .prosa h2 { margin-top: 24px; }
 .prosa li { margin-bottom: 4px; }
+
+/* Riwayat pelatihan */
+.daftar-riwayat { list-style: none; margin: 0; padding: 0; }
+.daftar-riwayat li { padding: 12px 0; border-top: 1px solid var(--garis); }
+.daftar-riwayat li:first-child { border-top: 0; padding-top: 0; }
+
+/* Verifikasi sertifikat */
+.hasil-sah { border-left: 6px solid #1a7f37; }
+.hasil-tidak { border-left: 6px solid var(--merah); }
+.daftar-riwayat .bantuan { color: var(--teks-lembut); font-size: .88rem; }
+.kotak-ttd { border: 1px dashed var(--garis); border-radius: 8px; padding: 12px; margin-bottom: 16px; background: repeating-conic-gradient(#f3f3f3 0 25%, #fff 0 50%) 0 0 / 16px 16px; text-align: center; }
+.kotak-ttd img { max-width: 100%; max-height: 160px; display: block; margin: 0 auto 6px; }
+.kotak-ttd .bantuan { color: var(--teks-lembut); font-size: .88rem; }

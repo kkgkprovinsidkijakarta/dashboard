@@ -5,7 +5,7 @@
  * Kegiatan yang diajukan admin pusat (tingkat provinsi) langsung disetujui.
  * Pengajuan paling lambat H-3 (CONFIG.KEGIATAN_MIN_HARI_PENGAJUAN), kecuali oleh admin pusat.
  * Tanggal disimpan sebagai teks 'yyyy-MM-dd' agar tidak bergeser zona waktu.
- * Tanda tangan PNG penandatangan menyusul di tahap 7 (sertifikat).
+ * Tanda tangan PNG penandatangan diunggah terpisah (admin.unggahTtd, Sertifikat.gs).
  */
 
 const LEVEL_KEGIATAN = { PROVINSI: 'provinsi', KOTA: 'kota', KECAMATAN: 'kecamatan' };
@@ -261,9 +261,11 @@ function kegiatan_daftarAdmin(data, token) {
   const hasil = [];
   t.rows.forEach(function (r) {
     if (db_barisKosong(r)) return;
-    const k = kegiatan_obj_(db_keObjek(t, r));
+    const raw = db_keObjek(t, r);
+    const k = kegiatan_obj_(raw);
     if (!kegiatan_dalamLingkup_(admin, k)) return;
     if (status && k.status_tampil !== status) return;
+    k.ada_ttd = !!String(raw.ttd_file_id || '').trim();
     k.boleh_ubah = kegiatan_bolehUbah_(admin, k);
     k.boleh_verifikasi = admin.peran === PERAN.PUSAT && k.status === STATUS_KEGIATAN.DIAJUKAN;
     hasil.push(k);
