@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daftar Hadir · KKGK-SD Provinsi DKI Jakarta</title>
+  <link rel="icon" href="img/logo-kkgk.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/hadir.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="wadah wadah-sempit">
+    <h1>Daftar Hadir</h1>
+    <div id="info-kegiatan"><p class="sub">Memuat data kegiatan…</p></div>
+    <div id="pesan" hidden></div>
+
+    <div id="bagian-isi" hidden>
+      <form id="form-anggota" class="kartu" novalidate>
+        <h2>Anggota KKGK</h2>
+        <div class="isian">
+          <label for="no">Nomor anggota</label>
+          <input id="no" type="text" required placeholder="KKGK-2026-00001-4" style="text-transform:uppercase" autocomplete="off">
+          <span class="bantuan">Lupa nomor? <a href="anggota.html" target="_blank" rel="noopener">Cari di Daftar Anggota</a>.</span>
+        </div>
+        <button class="tombol" type="submit" id="tombol-cek">Lanjut</button>
+      </form>
+
+      <div id="konfirmasi" class="kartu" hidden>
+        <h2>Benar ini Anda?</h2>
+        <p><strong id="k-nama"></strong><br><span id="k-unit"></span><br><small id="k-no"></small></p>
+        <div class="aksi">
+          <button class="tombol" type="button" id="tombol-hadir">Ya, catat kehadiran saya</button>
+          <button class="tombol tombol-kedua" type="button" id="tombol-bukan">Bukan, ubah nomor</button>
+        </div>
+      </div>
+
+      <details class="kartu" id="bagian-non">
+        <summary><strong>Belum menjadi anggota?</strong> Isi sebagai peserta non-anggota</summary>
+        <form id="form-non" novalidate style="margin-top:16px">
+          <div class="isian">
+            <label for="n-nama">Nama lengkap beserta gelar</label>
+            <input id="n-nama" type="text" required maxlength="150" autocomplete="name">
+          </div>
+          <div class="isian">
+            <label for="n-unit">Unit kerja (nama sekolah)</label>
+            <input id="n-unit" type="text" required maxlength="150">
+          </div>
+          <div class="isian">
+            <label for="n-email">Email</label>
+            <input id="n-email" type="email" required autocomplete="email">
+            <span class="bantuan">Tuliskan email aktif.</span>
+          </div>
+          <div class="isian centang">
+            <input id="n-setuju" type="checkbox">
+            <label for="n-setuju">Saya menyetujui pemrosesan data pribadi saya untuk keperluan daftar hadir sesuai <a href="privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a>.</label>
+          </div>
+          <div class="aksi">
+            <button class="tombol" type="submit" id="tombol-non">Catat kehadiran</button>
+            <a class="tombol tombol-kedua" href="daftar.html" target="_blank" rel="noopener">Daftar jadi anggota</a>
+          </div>
+        </form>
+      </details>
+    </div>
+
+    <div id="selesai" class="kartu" hidden></div>
+  </div>
+</main>
+</body>
+</html>

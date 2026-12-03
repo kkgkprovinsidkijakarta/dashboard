@@ -122,11 +122,11 @@ function terapkanImporPengurus() {
         h.sheet.getRange(awal, h.kol[kol] + 1, barisBaru.length, 1).setNumberFormat('@');
       });
       h.sheet.getRange(awal, 1, barisBaru.length, h.headers.length)
-        .setValues(barisBaru.map(function (o) { return h.headers.map(function (kol) { return kol in o ? o[kol] : ''; }); }));
+        .setValues(barisBaru.map(function (o) { return h.headers.map(function (kol) { return kol in o ? db_aman_(o[kol]) : ''; }); }));
     }
     if (perubahanStaging.length) {
       // Satu kali tulis untuk seluruh sheet impor_pengurus (cepat untuk ratusan baris)
-      const data = st.rows.map(function (r) { return r.slice(); });
+      const data = st.rows.map(function (r) { return r.map(db_aman_); });
       perubahanStaging.forEach(function (p) {
         Object.keys(p.nilai).forEach(function (kol) { data[p.noBaris - 2][k[kol]] = p.nilai[kol]; });
       });
@@ -316,7 +316,7 @@ function impor_tulisStaging_(hasil) {
     sh.getRange(1, i + 1, baris.length, 1).setNumberFormat('@');
   });
   sh.getRange(1, 1, baris.length, def.headers.length).setValues(baris.map(function (r) {
-    return r.map(function (v) { return typeof v === 'number' ? String(v) : v; });
+    return r.map(function (v) { return typeof v === 'number' ? String(v) : db_aman_(v); });
   }));
   sh.setFrozenRows(1);
 }

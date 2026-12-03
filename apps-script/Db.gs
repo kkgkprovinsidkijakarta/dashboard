@@ -53,7 +53,7 @@ function db_keObjek(tabel, row) {
 /** Menambah satu baris. Kolom teks diformat '@' dulu agar 0 di depan tidak hilang. */
 function db_tambah(kunci, obj) {
   const tabel = db_header(kunci);
-  const row = tabel.headers.map(function (h) { return h in obj ? obj[h] : ''; });
+  const row = tabel.headers.map(function (h) { return h in obj ? db_aman_(obj[h]) : ''; });
   const noBaris = tabel.sheet.getLastRow() + 1;
   db_formatTeks_(tabel, noBaris);
   tabel.sheet.getRange(noBaris, 1, 1, row.length).setValues([row]);
@@ -65,8 +65,17 @@ function db_ubah(tabel, noBaris, perubahan) {
   db_formatTeks_(tabel, noBaris);
   Object.keys(perubahan).forEach(function (h) {
     if (!(h in tabel.kol)) throw new Error('Kolom tidak dikenal: ' + h);
-    tabel.sheet.getRange(noBaris, tabel.kol[h] + 1).setValue(perubahan[h]);
+    tabel.sheet.getRange(noBaris, tabel.kol[h] + 1).setValue(db_aman_(perubahan[h]));
   });
+}
+
+/**
+ * Cegah formula injection: teks dari pengguna yang diawali = + - @ akan dijalankan Sheets
+ * sebagai rumus (mis. =IMPORTXML(...) bisa mengirim isi sheet ke luar). Awali dengan '
+ * agar disimpan sebagai teks biasa; getValues() tetap mengembalikan teks aslinya.
+ */
+function db_aman_(v) {
+  return typeof v === 'string' && /^[=+\-@]/.test(v) && v.length > 1 ? "'" + v : v;
 }
 
 function db_formatTeks_(tabel, noBaris) {

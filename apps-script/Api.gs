@@ -48,6 +48,13 @@ function api_rute_() {
     'admin.verifikasiKegiatan': function (d, req) { return kegiatan_verifikasi(d, req.token); },
     'admin.daftarKegiatan': function (d, req) { return kegiatan_daftarAdmin(d, req.token); },
     'kegiatan.agenda': function () { return kegiatan_agenda(); },
+
+    // Daftar hadir (tahap 6)
+    'kehadiran.info': function (d) { return hadir_info(d); },
+    'kehadiran.cekAnggota': function (d) { return hadir_cekAnggota(d); },
+    'kehadiran.hadir': function (d) { return hadir_catat(d); },
+    'admin.rekapKehadiran': function (d, req) { return hadir_rekap(d, req.token); },
+    'admin.hapusKehadiran': function (d, req) { return hadir_hapus(d, req.token); },
   };
 }
 

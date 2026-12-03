@@ -249,6 +249,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (k.boleh_ubah && (k.status === 'diajukan' || k.status === 'ditolak')) {
       tombol.push(el('button', { class: kecil, type: 'button', onclick: () => bukaForm(k) }, k.status === 'ditolak' ? 'Perbaiki & ajukan ulang' : 'Ubah'));
     }
+    if (k.status === 'disetujui') {
+      tombol.push(el('button', { class: kecil, type: 'button', onclick: () => tampilLink(k) }, 'Link & QR'));
+      tombol.push(el('button', { class: kecil, type: 'button', onclick: (ev) => muatRekap(k, ev.currentTarget) }, 'Rekap hadir'));
+    }
     if (k.boleh_ubah && k.status !== 'dibatalkan' && k.status_tampil !== 'selesai') {
       tombol.push(el('button', { class: kecil, type: 'button', onclick: (ev) => batalkan(k, ev.currentTarget) }, 'Batalkan'));
     }
@@ -291,6 +295,114 @@ document.addEventListener('DOMContentLoaded', () => {
         muatKegiatan();
       } catch (e) { galat(e); }
     });
+  }
+
+  // ---------- Daftar hadir: link, QR, rekap ----------
+  function bukaPanelHadir(judul, ...isi) {
+    $('ph-judul').textContent = judul;
+    $('ph-isi').replaceChildren(...isi);
+    tampil('panel-hadir', true);
+    $('panel-hadir').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('panel-hadir').focus({ preventScroll: true });
+  }
+  $('ph-tutup').addEventListener('click', () => {
+    $('ph-isi').replaceChildren();
+    tampil('panel-hadir', false);
+  });
+
+  function tautanHadir(k) {
+    return new URL('hadir.html?k=' + encodeURIComponent(k.id_kegiatan), location.href).href;
+  }
+
+  function tampilLink(k) {
+    const url = tautanHadir(k);
+    let gambar = null;
+    if (typeof window.qrcode === 'function') {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      gambar = qr.createDataURL(8, 4);
+    }
+    const unduh = gambar ? el('a', { class: 'tombol tombol-kedua', href: gambar, download: 'QR-hadir-' + k.id_kegiatan + '.gif' }, 'Unduh QR') : null;
+    const salin = el('button', {
+      class: 'tombol', type: 'button',
+      onclick: async (ev) => {
+        try {
+          await navigator.clipboard.writeText(url);
+          ev.currentTarget.textContent = 'Tersalin ✓';
+        } catch (e) { pesan(kotakPesan, 'Gagal menyalin otomatis. Salin tautan secara manual.', 'galat'); }
+      },
+    }, 'Salin tautan');
+    bukaPanelHadir('Daftar hadir: ' + k.judul,
+      el('p', { class: 'sub' }, 'Daftar hadir hanya terbuka pada ' + rentang(k) + ', pukul 00.00–23.59 WIB. Bagikan tautan atau tampilkan QR ini kepada peserta.'),
+      gambar ? el('p', {}, el('img', { src: gambar, alt: 'QR daftar hadir ' + k.judul, width: '264', height: '264', style: 'max-width:100%;height:auto;image-rendering:pixelated' })) : null,
+      el('div', { class: 'isian' },
+        el('label', { for: 'ph-url' }, 'Tautan daftar hadir'),
+        el('input', { id: 'ph-url', type: 'text', readonly: true, value: url, onfocus: (ev) => ev.currentTarget.select() })),
+      el('div', { class: 'aksi' }, salin, unduh,
+        el('a', { class: 'tombol tombol-kedua', href: url, target: '_blank', rel: 'noopener' }, 'Buka halaman')));
+  }
+
+  async function muatRekap(k, tombol) {
+    await sibuk(tombol, '…', async () => {
+      try {
+        tampilRekap(k, await api('admin.rekapKehadiran', { id_kegiatan: k.id_kegiatan }));
+      } catch (e) { galat(e); }
+    });
+  }
+
+  function tampilRekap(k, r) {
+    const hari = Object.keys(r.per_hari).sort();
+    const ringkas = el('p', {}, el('strong', {}, r.total + ' kehadiran'),
+      hari.length > 1 ? ' · ' + hari.map((h) => formatTgl(h) + ': ' + r.per_hari[h]).join(' · ') : '');
+    const kolom = ['Tanggal', 'Waktu', 'Nama', 'Unit kerja', 'No. anggota / email'];
+    if (r.boleh_hapus) kolom.push('Aksi');
+    const baris = r.daftar.map((d, i) => el('tr', {},
+      el('td', { 'data-label': 'Tanggal' }, formatTgl(d.tanggal_sesi)),
+      el('td', { 'data-label': 'Waktu' }, d.waktu.slice(11)),
+      el('td', { 'data-label': 'Nama' }, (i + 1) + '. ' + d.nama),
+      el('td', { 'data-label': 'Unit kerja' }, d.unit_kerja || '-'),
+      el('td', { 'data-label': 'No. anggota / email' }, d.no_anggota || el('span', {}, d.email, el('div', { class: 'bantuan' }, 'non-anggota'))),
+      r.boleh_hapus ? el('td', { 'data-label': 'Aksi' },
+        el('button', { class: 'tombol tombol-kedua tombol-kecil', type: 'button', onclick: (ev) => hapusHadir(k, d, ev.currentTarget) }, 'Hapus')) : null));
+    const tabel = r.daftar.length
+      ? el('div', { class: 'tabel-gulir' }, el('table', { class: 'responsif' },
+        el('thead', {}, el('tr', {}, kolom.map((c) => el('th', {}, c)))),
+        el('tbody', {}, baris)))
+      : el('p', { class: 'sub' }, 'Belum ada peserta yang mengisi daftar hadir.');
+    bukaPanelHadir('Rekap hadir: ' + k.judul, ringkas, tabel,
+      el('div', { class: 'aksi' },
+        r.daftar.length ? el('button', { class: 'tombol', type: 'button', onclick: () => unduhCsv(k, r) }, 'Unduh CSV') : null,
+        el('button', { class: 'tombol tombol-kedua', type: 'button', onclick: (ev) => muatRekap(k, ev.currentTarget) }, 'Muat ulang')));
+  }
+
+  async function hapusHadir(k, d, tombol) {
+    const alasan = prompt('Hapus kehadiran ' + d.nama + ' (' + formatTgl(d.tanggal_sesi) + ')?\nTuliskan alasannya (dicatat di log):', '');
+    if (alasan === null) return;
+    await sibuk(tombol, '…', async () => {
+      try {
+        await api('admin.hapusKehadiran', {
+          id_kegiatan: k.id_kegiatan, tanggal_sesi: d.tanggal_sesi, no_anggota: d.no_anggota, email: d.email, alasan,
+        });
+        pesan(kotakPesan, 'Kehadiran ' + d.nama + ' dihapus.', 'sukses');
+        tampilRekap(k, await api('admin.rekapKehadiran', { id_kegiatan: k.id_kegiatan }));
+      } catch (e) { galat(e); }
+    });
+  }
+
+  function unduhCsv(k, r) {
+    const sel = (v) => {
+      let s = String(v == null ? '' : v);
+      if (/^[=+\-@]/.test(s)) s = "'" + s; // cegah formula injection saat dibuka di Excel/Sheets
+      return '"' + s.replace(/"/g, '""') + '"';
+    };
+    const kepala = ['No', 'Tanggal', 'Waktu', 'Jenis', 'No. Anggota', 'Nama', 'Unit Kerja', 'Email (non-anggota)'];
+    const isi = r.daftar.map((d, i) => [i + 1, d.tanggal_sesi, d.waktu, d.jenis, d.no_anggota, d.nama, d.unit_kerja, d.email]);
+    const csv = '﻿' + [kepala].concat(isi).map((b) => b.map(sel).join(';')).join('\r\n');
+    const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'hadir-' + k.id_kegiatan + '.csv' });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
   function jenisTerpilih() { return document.querySelector('input[name="fk-jenis"]:checked').value; }

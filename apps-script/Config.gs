@@ -74,7 +74,7 @@ const SHEETS = {
       'id_kegiatan', 'tanggal_sesi', 'no_anggota',
       'nama_non_anggota', 'unit_kerja_non_anggota', 'email_non_anggota', 'waktu_absen',
     ],
-    teks: ['id_kegiatan', 'no_anggota'],
+    teks: ['id_kegiatan', 'tanggal_sesi', 'no_anggota'],
   },
   sertifikat: {
     nama: 'sertifikat',

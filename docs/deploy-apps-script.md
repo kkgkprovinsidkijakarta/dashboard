@@ -133,6 +133,22 @@ Aturan: tanggal disimpan sebagai teks `yyyy-MM-dd`. Pengajuan oleh admin kota/ke
 
 Kode error tambahan: `AKSES` (di luar wewenang atau wilayah).
 
+**Aksi daftar hadir (tahap 6):**
+
+| `action` | `data` | Siapa | Hasil |
+|---|---|---|---|
+| `kehadiran.info` | `id_kegiatan` | publik | info kegiatan (tanpa tautan daring & penandatangan) + `buka`, `alasan`, `hari_ini` |
+| `kehadiran.cekAnggota` | `id_kegiatan, no_anggota` | publik, hanya saat terbuka | `no_anggota, nama, unit_kerja, sudah_hadir` (tanpa HP/email) |
+| `kehadiran.hadir` | `id_kegiatan` + `no_anggota` **atau** `non_anggota: {nama, unit_kerja, email, persetujuan: true}` | publik, hanya saat terbuka | `pesan, tanggal_sesi, tautan` (tautan hanya untuk kegiatan daring, diberikan setelah tercatat), `anggota` |
+| `admin.rekapKehadiran` | `id_kegiatan` | admin sesuai lingkup kegiatan | `per_hari, total, daftar[]`, `boleh_hapus` |
+| `admin.hapusKehadiran` | `id_kegiatan, tanggal_sesi, no_anggota` atau `email`, `alasan` | penyelenggara / pusat | kehadiran dihapus, dicatat di `log` |
+
+Aturan: daftar hadir hanya terbuka untuk kegiatan `disetujui`, pada tanggal kegiatan (00.00–23.59 WIB, dicek di server). Kegiatan beberapa hari dicatat per tanggal (`tanggal_sesi`). Satu orang tercatat sekali per hari (anggota menurut nomor, non-anggota menurut email). Kode error: `TUTUP` (belum/tidak dibuka), `SUDAH_HADIR`.
+
+Tautan untuk peserta: `hadir.html?k=<id_kegiatan>`. Di panel admin, kegiatan yang disetujui punya tombol **Link & QR** dan **Rekap hadir** (termasuk unduh CSV).
+
+Semua penulisan ke sheet menambahkan `'` di depan teks yang diawali `= + - @`, supaya isian pengguna tidak dijalankan sebagai rumus.
+
 Kode error (`code`) yang perlu ditangani frontend:
 
 - `DUPLIKAT`: arahkan ke halaman Daftar Anggota.

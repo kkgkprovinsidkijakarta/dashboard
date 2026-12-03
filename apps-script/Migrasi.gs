@@ -161,7 +161,7 @@ function migrasi_jalankan_(terapkan) {
 
     // ---- Tahap 3: terapkan (satu kali tulis per kolom yang berubah)
     if (terapkan && rencana.length) {
-      const data = t.rows.map(function (r) { return r.slice(); });
+      const data = t.rows.map(function (r) { return r.map(db_aman_); });
       rencana.forEach(function (p) {
         Object.keys(p.nilai).forEach(function (kol) { data[p.i][k[kol]] = p.nilai[kol]; });
       });

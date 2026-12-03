@@ -57,6 +57,7 @@ function buatSheetTiruan(nama) {
     getMaxRows: () => MAX_ROWS,
     setFrozenRows: () => {},
     clearContents: () => { data.length = 0; },
+    deleteRow: (n) => { data.splice(n - 1, 1); },
   };
 }
 
@@ -107,7 +108,7 @@ function buatLingkungan() {
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Impor', 'Api'].forEach((f) => {
+  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Kehadiran', 'Impor', 'Api'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), ctx, { filename: f + '.gs' });
   });
   const call = (action, data, token) => JSON.parse(
@@ -715,6 +716,94 @@ test('kegiatan: pusat langsung disetujui, agenda publik, pembatalan', () => {
   assert.deepEqual(env.call('kegiatan.agenda').data.map((k) => k.judul), ['Rakor Provinsi']);
 });
 
+// ---------- Daftar hadir (tahap 6) ----------
+
+function siapHadir() {
+  const s = siapKegiatan();
+  const { env, tPusat, tKota, tgl, isian } = s;
+  // Kegiatan daring 2 hari, mulai hari ini (pusat → langsung disetujui)
+  const hariIni = env.call('admin.ajukanKegiatan', isian({
+    judul: 'Webinar Hari Ini', tanggal_mulai: tgl(0), tanggal_selesai: tgl(1), jenis: 'daring', tempat: '', tautan: 'https://zoom.us/j/rahasia',
+  }), tPusat).data;
+  // Kegiatan kota H+5, disetujui → belum dibuka
+  const nanti = env.call('admin.ajukanKegiatan', isian(), tKota).data;
+  env.call('admin.verifikasiKegiatan', { id_kegiatan: nanti.id_kegiatan, keputusan: 'setujui' }, tPusat);
+  // Kegiatan diajukan (belum disetujui)
+  const belum = env.call('admin.ajukanKegiatan', isian({ judul: 'Belum Disetujui' }), tKota).data;
+  return { ...s, hariIni, nanti, belum };
+}
+
+test('hadir: hanya terbuka pada hari kegiatan yang disetujui', () => {
+  const { env, hariIni, nanti, belum } = siapHadir();
+  const info = env.call('kehadiran.info', { id_kegiatan: hariIni.id_kegiatan }).data;
+  assert.equal(info.buka, true);
+  assert.equal(info.tautan, undefined); // tautan tidak dibuka sebelum absen
+  assert.equal(info.penandatangan_nama, undefined);
+  const infoNanti = env.call('kehadiran.info', { id_kegiatan: nanti.id_kegiatan }).data;
+  assert.equal(infoNanti.buka, false);
+  assert.match(infoNanti.alasan, /baru dibuka/);
+  assert.equal(env.call('kehadiran.info', { id_kegiatan: belum.id_kegiatan }).code, 'TUTUP');
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: nanti.id_kegiatan, no_anggota: 'x' }).code, 'TUTUP');
+  assert.equal(env.call('kehadiran.info', { id_kegiatan: 'KEG-1999-9999' }).ok, false);
+});
+
+test('hadir: anggota konfirmasi lalu tercatat sekali per hari, tautan daring setelah absen', () => {
+  const { env, no, hariIni } = siapHadir();
+  const id = hariIni.id_kegiatan;
+  const cek = env.call('kehadiran.cekAnggota', { id_kegiatan: id, no_anggota: no.manual.toLowerCase() });
+  assert.equal(cek.ok, true, cek.error);
+  assert.equal(cek.data.nama, 'Eka Manual');
+  assert.equal(cek.data.unit_kerja, 'SD Bintang Gambir');
+  assert.equal(cek.data.hp, undefined);
+  assert.equal(cek.data.sudah_hadir, false);
+  assert.equal(env.call('kehadiran.cekAnggota', { id_kegiatan: id, no_anggota: 'KKGK-2026-99999-0' }).code, 'VALIDASI');
+
+  const h = env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.manual });
+  assert.equal(h.ok, true, h.error);
+  assert.equal(h.data.tautan, 'https://zoom.us/j/rahasia');
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.manual }).code, 'SUDAH_HADIR');
+  assert.equal(env.call('kehadiran.cekAnggota', { id_kegiatan: id, no_anggota: no.manual }).data.sudah_hadir, true);
+
+  // Non-anggota: wajib persetujuan & email, sekali per hari per email
+  const non = { nama: 'Tamu Contoh', unit_kerja: 'SD Tamu', email: 'Tamu@X.id', persetujuan: true };
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, non_anggota: { ...non, persetujuan: false } }).code, 'VALIDASI');
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, non_anggota: { ...non, email: '' } }).code, 'VALIDASI');
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, non_anggota: non }).ok, true);
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, non_anggota: { ...non, email: 'tamu@x.id' } }).code, 'SUDAH_HADIR');
+
+  const t = env.ctx.db_baca('kehadiran');
+  assert.equal(t.rows.filter((r) => !env.ctx.db_barisKosong(r)).length, 2);
+  assert.equal(t.rows[0][t.kol.tanggal_sesi], env.ctx.hariIniJakarta());
+});
+
+test('hadir: rekap sesuai lingkup admin dan hapus kehadiran tidak sah', () => {
+  const { env, no, hariIni, tPusat, tKota } = siapHadir();
+  const id = hariIni.id_kegiatan;
+  env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.manual });
+  env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.seribu });
+  env.call('kehadiran.hadir', { id_kegiatan: id, non_anggota: { nama: 'Tamu', unit_kerja: 'SD Tamu', email: 't@x.id', persetujuan: true } });
+
+  // Kegiatan provinsi: admin kota tidak boleh melihat rekapnya
+  assert.equal(env.call('admin.rekapKehadiran', { id_kegiatan: id }, tKota).code, 'AKSES');
+  const rekap = env.call('admin.rekapKehadiran', { id_kegiatan: id }, tPusat);
+  assert.equal(rekap.ok, true, rekap.error);
+  assert.equal(rekap.data.total, 3);
+  assert.equal(rekap.data.per_hari[env.ctx.hariIniJakarta()], 3);
+  assert.equal(rekap.data.boleh_hapus, true);
+  const eka = rekap.data.daftar.find((d) => d.no_anggota === no.manual);
+  assert.equal(eka.nama, 'Eka Manual');
+  assert.equal(eka.jenis, 'anggota');
+  assert.equal(rekap.data.daftar.find((d) => d.jenis === 'non-anggota').email, 't@x.id');
+
+  assert.equal(env.call('admin.hapusKehadiran', { id_kegiatan: id, tanggal_sesi: env.ctx.hariIniJakarta(), no_anggota: no.seribu, alasan: '' }, tPusat).code, 'VALIDASI');
+  const hapus = env.call('admin.hapusKehadiran', { id_kegiatan: id, tanggal_sesi: env.ctx.hariIniJakarta(), no_anggota: no.seribu, alasan: 'Diabsenkan orang lain' }, tPusat);
+  assert.equal(hapus.ok, true, hapus.error);
+  assert.equal(env.call('admin.rekapKehadiran', { id_kegiatan: id }, tPusat).data.total, 2);
+  // Setelah dihapus, orangnya bisa absen sendiri lagi
+  assert.equal(env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.seribu }).ok, true);
+  assert.ok(env.ctx.db_baca('log').rows.some((r) => r[2] === 'kehadiran.hapus'));
+});
+
 // ---------- Impor pengurus (data contoh buatan) ----------
 
 test('impor: pembersihan HP, email, dan kunci sekolah', () => {
@@ -818,4 +907,13 @@ test('aksi tidak dikenal dan body rusak', () => {
   assert.equal(env.call('toString').code, 'AKSI');
   const rusak = JSON.parse(env.ctx.doPost({ postData: { contents: '{bukan json' } }).getContent());
   assert.equal(rusak.code, 'VALIDASI');
+});
+
+test('db: teks diawali = + - @ tidak ditulis sebagai rumus', () => {
+  const env = siap();
+  assert.equal(env.ctx.db_aman_('=IMPORTXML("http://x", A1)'), '\'=IMPORTXML("http://x", A1)');
+  assert.equal(env.ctx.db_aman_('+62812'), "'+62812");
+  assert.equal(env.ctx.db_aman_('Budi'), 'Budi');
+  assert.equal(env.ctx.db_aman_('-'), '-');
+  assert.equal(env.ctx.db_aman_(5), 5);
 });

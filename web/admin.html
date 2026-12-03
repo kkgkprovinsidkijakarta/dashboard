@@ -11,6 +11,7 @@
   <script src="js/api.js" defer></script>
   <script src="js/ui.js" defer></script>
   <script src="js/pemilih-sekolah.js" defer></script>
+  <script src="js/vendor/qrcode.js" defer></script>
   <script src="js/admin.js" defer></script>
 </head>
 <body>
@@ -115,6 +116,14 @@
             <button class="tombol tombol-kedua" type="button" id="fk-batal">Batal</button>
           </div>
         </form>
+
+        <div id="panel-hadir" class="kartu" hidden tabindex="-1">
+          <div class="baris" style="align-items:center">
+            <h2 id="ph-judul" style="margin:0"></h2>
+            <div style="flex:0 0 auto"><button class="tombol tombol-kedua tombol-kecil" type="button" id="ph-tutup">Tutup</button></div>
+          </div>
+          <div id="ph-isi"></div>
+        </div>
 
         <div class="tabel-gulir kartu" style="padding:0">
           <table class="responsif">
