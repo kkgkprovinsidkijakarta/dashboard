@@ -99,6 +99,27 @@ const { ok, data, error, code } = await res.json();
 | `anggota.ubah` | yang berubah saja: `nama, hp, email`, dan/atau sekolah (format sama dengan daftar) | ✔ | `{profil, pesan}` |
 | `anggota.keluar` | – | ✔ | `true` |
 
+`anggota.gantiSandi` mengembalikan `token` baru. Simpan token itu, karena sesi lama (di perangkat mana pun) otomatis batal setiap kali sandi diganti atau di-reset admin.
+
+**Aksi admin** (token = sesi admin, terpisah dari sesi anggota):
+
+| `action` | `data` | Siapa | Hasil |
+|---|---|---|---|
+| `admin.login` | `username, sandi` | – | `{token, profil}` |
+| `admin.saya` | – | semua | `profil` |
+| `admin.gantiSandi` | `sandi_lama, sandi_baru` (min. 8) | semua | `{pesan, token}` |
+| `admin.keluar` | – | semua | `true` |
+| `admin.daftarAdmin` | – | semua | daftar admin yang boleh dilihat, + `boleh_kelola` |
+| `admin.buatAdmin` | `username, peran, wilayah_sudin?, kecamatan?` | pusat → pusat/kota; kota → kecamatan | `{username, nama, peran, sandi_sementara}` |
+| `admin.resetSandiAdmin` | `username` | pusat → kota; kota → kecamatan | `{username, sandi_sementara}` |
+| `admin.ubahStatusAdmin` | `username, status` | sama dengan reset | `profil` |
+| `admin.cariAnggota` | `q?, status?, hanya_manual?` | pusat (semua), kota (wilayahnya) | `{hasil, total, dipotong}` (termasuk HP & email) |
+| `admin.resetSandiAnggota` | `no_anggota` | pusat, kota | `{no_anggota, sandi_sementara}` |
+| `admin.ubahStatusAnggota` | `no_anggota, status` | pusat, kota | data anggota |
+| `admin.koreksiSekolah` | `no_anggota, npsn` | pusat, kota (sekolah di wilayahnya) | data anggota |
+
+Kode error tambahan: `AKSES` (di luar wewenang atau wilayah).
+
 Kode error (`code`) yang perlu ditangani frontend:
 
 - `DUPLIKAT`: arahkan ke halaman Daftar Anggota.
@@ -116,7 +137,31 @@ Catatan untuk form pendaftaran:
 - Kolom HP menerima `08…`, `+62…`, atau `62…`, dengan atau tanpa spasi/strip.
 - Centang persetujuan data pribadi harus mengirim nilai boolean `true` dan menautkan ke halaman kebijakan privasi.
 
-## 5. Frontend (GitHub Pages)
+## 5. Admin (tahap 5a)
+
+Panel admin ada di `…/dashboard/admin.html`. Halaman ini sengaja tidak ditautkan dari menu publik. Username admin adalah **nomor anggota** orang tersebut, tetapi sandinya terpisah dari sandi anggota.
+
+**Membuat admin pusat pertama** (dari editor Apps Script, dengan akun KKGK):
+1. Buka file **`Admin`**, cari fungsi `buatAdminPusat`, lalu ganti `'ISI-NOMOR-ANGGOTA'` dengan nomor anggota calon admin. Contoh: `'KKGK-2025-00001-5'`.
+2. Pilih `buatAdminPusat`, lalu klik **Jalankan**. **Sandi sementara** muncul di Log eksekusi. Berikan secara pribadi.
+3. Orang tersebut masuk di `admin.html` dan wajib membuat sandi baru (minimal 8 karakter).
+4. Admin pusat pertama lalu membuat **admin pusat kedua** dari panel (SPEC: minimal 2), dan **admin kota** untuk tiap wilayah.
+
+Nomor yang diketik di editor akan tertimpa saat `npm run push` berikutnya. Ini tidak masalah, karena akun admin yang sudah dibuat tersimpan di sheet `admin`.
+
+**Pemulihan:** kalau satu-satunya admin pusat lupa sandi, jalankan `resetSandiAdminDariEditor` dengan cara yang sama.
+
+**Wewenang:**
+
+| Peran | Kelola anggota | Buat akun | Reset/nonaktifkan akun |
+|---|---|---|---|
+| Pusat | Semua anggota | Admin pusat & kota | Admin kota |
+| Kota | Anggota di wilayahnya | Admin kecamatan di wilayahnya | Admin kecamatan di wilayahnya |
+| Kecamatan | – (mengurus kegiatan, tahap 5b) | – | – |
+
+Reset sandi menghasilkan **sandi sementara acak 8 karakter** yang ditampilkan sekali dan wajib diganti saat dipakai. Semua tindakan admin dicatat di sheet `log`.
+
+## 6. Frontend (GitHub Pages)
 
 Folder `web/` diterbitkan otomatis oleh GitHub Actions (`.github/workflows/pages.yml`) setiap ada perubahan di `web/` yang di-push ke branch `main`.
 
@@ -126,7 +171,7 @@ Folder `web/` diterbitkan otomatis oleh GitHub Actions (`.github/workflows/pages
 - Pratinjau lokal: `python -m http.server 5173 --directory web`, lalu buka `http://localhost:5173`. Pratinjau lokal memakai **API dan data sungguhan**. Jangan mengirim formulir pendaftaran dengan data palsu.
 - Sebelum situs dibuka untuk umum, **Kebijakan Privasi (`web/privasi.html`) wajib ditinjau**: lengkapi bagian `[ … ]` lalu hapus kotak "DRAF".
 
-## 6. Tes lokal
+## 7. Tes lokal
 
 Kode di `apps-script/` diuji di komputer dengan layanan Google tiruan:
 

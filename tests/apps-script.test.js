@@ -105,7 +105,7 @@ function buatLingkungan() {
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Api'].forEach((f) => {
+  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Api'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), ctx, { filename: f + '.gs' });
   });
   const call = (action, data, token) => JSON.parse(
@@ -295,7 +295,7 @@ test('login, wajib ganti sandi, ubah data, keluar', () => {
   const login = env.call('anggota.login', { no_anggota: no, sandi: '7890' });
   assert.equal(login.ok, true, login.error);
   assert.equal(login.data.wajib_ganti_sandi, true);
-  const token = login.data.token;
+  let token = login.data.token;
   assert.equal(login.data.profil.hp, '081234567890');
   assert.equal(login.data.profil.salt, undefined);
   assert.equal(login.data.profil.hash_sandi, undefined);
@@ -306,6 +306,9 @@ test('login, wajib ganti sandi, ubah data, keluar', () => {
   assert.equal(env.call('anggota.gantiSandi', { sandi_lama: '7890', sandi_baru: '345678' }, token).ok, false); // bagian dari HP
   const ganti = env.call('anggota.gantiSandi', { sandi_lama: '7890', sandi_baru: 'rahasia-baru' }, token);
   assert.equal(ganti.ok, true, ganti.error);
+  // Token lama batal setelah ganti sandi; perangkat ini memakai token baru.
+  assert.equal(env.call('anggota.saya', {}, token).code, 'SESI');
+  token = ganti.data.token;
 
   const ubah = env.call('anggota.ubah', {
     nama: 'Siti Aminah, M.Pd.', hp: '6285700000000', npsn: '20100002',
@@ -374,8 +377,8 @@ test('ubah: HP milik anggota lain ditolak', () => {
   env.call('anggota.daftar', { ...DAFTAR_OK, hp: '081111111111', email: 'b@c.id' });
   const no = env.call('anggota.daftar', DAFTAR_OK).data.no_anggota;
   const token = env.call('anggota.login', { no_anggota: no, sandi: '7890' }).data.token;
-  env.call('anggota.gantiSandi', { sandi_lama: '7890', sandi_baru: 'rahasia-baru' }, token);
-  assert.equal(env.call('anggota.ubah', { hp: '081111111111' }, token).code, 'DUPLIKAT');
+  const t2 = env.call('anggota.gantiSandi', { sandi_lama: '7890', sandi_baru: 'rahasia-baru' }, token).data.token;
+  assert.equal(env.call('anggota.ubah', { hp: '081111111111' }, t2).code, 'DUPLIKAT');
 });
 
 test('akun terkunci setelah 5 kali salah, sandi benar pun ditolak', () => {
@@ -469,9 +472,149 @@ test('migrasi: anggota manual wajib setujui data sebelum mengubah data', () => {
   assert.equal(env.call('anggota.setujuiData', { setuju: 'ya' }, token).ok, false);
   assert.equal(env.call('anggota.setujuiData', { setuju: true }, token).ok, true);
   assert.equal(env.call('anggota.ubah', { nama: 'Ani S.' }, token).code, 'WAJIB_GANTI_SANDI');
-  env.call('anggota.gantiSandi', { sandi_lama: '7890', sandi_baru: 'rahasia-baru' }, token);
-  assert.equal(env.call('anggota.ubah', { nama: 'Ani S.' }, token).ok, true);
-  assert.equal(env.call('anggota.saya', {}, token).data.wajib_persetujuan, false);
+  const t2 = env.call('anggota.gantiSandi', { sandi_lama: '7890', sandi_baru: 'rahasia-baru' }, token).data.token;
+  assert.equal(env.call('anggota.ubah', { nama: 'Ani S.' }, t2).ok, true);
+  assert.equal(env.call('anggota.saya', {}, t2).data.wajib_persetujuan, false);
+});
+
+// ---------- Admin (tahap 5a) ----------
+
+function siapAdmin() {
+  const env = siap();
+  const daftar = (nama, hp, ekstra) => env.call('anggota.daftar', {
+    ...DAFTAR_OK, nama, hp, email: hp + '@x.id', ...(ekstra || {}),
+  }).data.no_anggota;
+  const no = {
+    pusat: daftar('Ana Pusat', '081200000001'),
+    kota: daftar('Beni Kota', '081200000002'),
+    kec: daftar('Caca Kecamatan', '081200000003'),
+    seribu: daftar('Dodi Seribu', '081200000004', {
+      npsn: '', nama_sekolah: 'SD Pulau Indah', wilayah_sudin: 'Kepulauan Seribu', kecamatan: 'Kepulauan Seribu Utara',
+    }),
+    manual: daftar('Eka Manual', '081200000005', {
+      npsn: '', nama_sekolah: 'SD Bintang Gambir', wilayah_sudin: 'Jakarta Pusat Wilayah I', kecamatan: 'Gambir',
+    }),
+  };
+  // Admin pusat pertama dari editor
+  const awal = env.ctx.admin_buat_(null, { username: no.pusat, peran: 'pusat' });
+  const masuk = (username, sandi) => {
+    const r = env.call('admin.login', { username, sandi });
+    assert.equal(r.ok, true, r.error);
+    const g = env.call('admin.gantiSandi', { sandi_lama: sandi, sandi_baru: 'sandi-admin-' + username.slice(-3) }, r.data.token);
+    assert.equal(g.ok, true, g.error);
+    return g.data.token;
+  };
+  return { env, no, awal, masuk };
+}
+
+test('admin: sandi sementara acak dan wajib diganti', () => {
+  const { env, no, awal } = siapAdmin();
+  assert.equal(awal.sandi_sementara.length, 8);
+  assert.notEqual(env.ctx.sandiSementara(8), env.ctx.sandiSementara(8));
+  const r = env.call('admin.login', { username: no.pusat.toLowerCase(), sandi: awal.sandi_sementara });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.data.profil.wajib_ganti_sandi, true);
+  assert.equal(env.call('admin.daftarAdmin', {}, r.data.token).code, 'WAJIB_GANTI_SANDI');
+  assert.equal(env.call('admin.gantiSandi', { sandi_lama: awal.sandi_sementara, sandi_baru: 'pendek' }, r.data.token).ok, false);
+  const g = env.call('admin.gantiSandi', { sandi_lama: awal.sandi_sementara, sandi_baru: 'sandi-baru-123' }, r.data.token);
+  assert.equal(g.ok, true, g.error);
+  assert.equal(env.call('admin.saya', {}, r.data.token).code, 'SESI'); // token lama batal
+  assert.equal(env.call('admin.daftarAdmin', {}, g.data.token).ok, true);
+  // Login anggota dan admin terpisah
+  assert.equal(env.call('admin.login', { username: no.kota, sandi: '0002' }).code, 'LOGIN_GAGAL');
+});
+
+test('admin: jenjang pembuatan akun dan daftar admin', () => {
+  const { env, no, masuk, awal } = siapAdmin();
+  const tPusat = masuk(no.pusat, awal.sandi_sementara);
+
+  assert.equal(env.call('admin.buatAdmin', { username: no.kec, peran: 'kecamatan', kecamatan: 'Gambir' }, tPusat).code, 'AKSES');
+  assert.equal(env.call('admin.buatAdmin', { username: 'KKGK-2026-99999-0', peran: 'kota', wilayah_sudin: 'Jakarta Pusat Wilayah I' }, tPusat).ok, false);
+  const kota = env.call('admin.buatAdmin', { username: no.kota, peran: 'kota', wilayah_sudin: 'jakarta pusat wilayah i' }, tPusat);
+  assert.equal(kota.ok, true, kota.error);
+  assert.equal(env.call('admin.buatAdmin', { username: no.kota, peran: 'kota', wilayah_sudin: 'Kepulauan Seribu' }, tPusat).code, 'DUPLIKAT');
+
+  const tKota = masuk(no.kota, kota.data.sandi_sementara);
+  assert.equal(env.call('admin.buatAdmin', { username: no.kec, peran: 'kota', wilayah_sudin: 'Kepulauan Seribu' }, tKota).code, 'AKSES');
+  const kec = env.call('admin.buatAdmin', { username: no.kec, peran: 'kecamatan', kecamatan: 'gambir' }, tKota);
+  assert.equal(kec.ok, true, kec.error);
+
+  const lihatPusat = env.call('admin.daftarAdmin', {}, tPusat).data;
+  assert.equal(lihatPusat.length, 3);
+  assert.equal(lihatPusat.find((a) => a.username === no.kota).boleh_kelola, true);
+  assert.equal(lihatPusat.find((a) => a.username === no.kec).boleh_kelola, false); // kecamatan dikelola admin kota
+  assert.equal(lihatPusat[0].hash_sandi, undefined);
+  const lihatKota = env.call('admin.daftarAdmin', {}, tKota).data;
+  assert.deepEqual(lihatKota.map((a) => a.username).sort(), [no.kota, no.kec].sort());
+
+  const tKec = masuk(no.kec, kec.data.sandi_sementara);
+  assert.equal(env.call('admin.daftarAdmin', {}, tKec).data.length, 1);
+  assert.equal(env.call('admin.cariAnggota', { q: '' }, tKec).code, 'AKSES');
+});
+
+test('admin: kelola anggota sesuai wilayah, reset sandi membatalkan sesi', () => {
+  const { env, no, masuk, awal } = siapAdmin();
+  const tPusat = masuk(no.pusat, awal.sandi_sementara);
+  const kota = env.call('admin.buatAdmin', { username: no.kota, peran: 'kota', wilayah_sudin: 'Jakarta Pusat Wilayah I' }, tPusat).data;
+  const tKota = masuk(no.kota, kota.sandi_sementara);
+
+  // Lingkup: admin kota tidak melihat anggota Kepulauan Seribu
+  const cariKota = env.call('admin.cariAnggota', { q: '' }, tKota).data;
+  assert.equal(cariKota.total, 4);
+  assert.ok(!cariKota.hasil.some((a) => a.no_anggota === no.seribu));
+  assert.equal(cariKota.hasil[0].hp.startsWith('08'), true); // admin melihat HP
+  assert.equal(env.call('admin.cariAnggota', { q: '' }, tPusat).data.total, 5);
+  assert.equal(env.call('admin.cariAnggota', { q: '', hanya_manual: true }, tPusat).data.total, 2);
+  assert.equal(env.call('admin.cariAnggota', { q: '081200000005' }, tKota).data.hasil[0].nama, 'Eka Manual');
+  assert.equal(env.call('admin.resetSandiAnggota', { no_anggota: no.seribu }, tKota).code, 'AKSES');
+
+  // Reset sandi anggota: sesi lama anggota batal, sandi sementara berlaku & wajib diganti
+  const sesiEka = env.call('anggota.login', { no_anggota: no.manual, sandi: '0005' }).data.token;
+  const reset = env.call('admin.resetSandiAnggota', { no_anggota: no.manual }, tKota);
+  assert.equal(reset.ok, true, reset.error);
+  assert.equal(env.call('anggota.saya', {}, sesiEka).code, 'SESI');
+  assert.equal(env.call('anggota.login', { no_anggota: no.manual, sandi: '0005' }).ok, false);
+  const loginBaru = env.call('anggota.login', { no_anggota: no.manual, sandi: reset.data.sandi_sementara });
+  assert.equal(loginBaru.ok, true, loginBaru.error);
+  assert.equal(loginBaru.data.wajib_ganti_sandi, true);
+
+  // Koreksi sekolah manual → NPSN; di luar wilayah ditolak untuk admin kota
+  const koreksi = env.call('admin.koreksiSekolah', { no_anggota: no.manual, npsn: '20100002' }, tKota);
+  assert.equal(koreksi.ok, true, koreksi.error);
+  assert.equal(koreksi.data.nama_sekolah, 'SD Islam Cideng');
+  assert.equal(koreksi.data.input_manual, false);
+  assert.equal(env.call('admin.koreksiSekolah', { no_anggota: no.manual, npsn: '99999999' }, tKota).ok, false);
+
+  // Nonaktifkan: hilang dari pencarian publik, tidak bisa login
+  env.call('admin.ubahStatusAnggota', { no_anggota: no.manual, status: 'nonaktif' }, tKota);
+  assert.equal(env.call('anggota.cari', { q: 'Eka Manual' }).data.hasil.length, 0);
+  assert.equal(env.call('anggota.login', { no_anggota: no.manual, sandi: reset.data.sandi_sementara }).code, 'NONAKTIF');
+  env.call('admin.ubahStatusAnggota', { no_anggota: no.manual, status: 'aktif' }, tKota);
+  assert.equal(env.call('anggota.cari', { q: 'Eka Manual' }).data.hasil.length, 1);
+
+  // Semua tindakan tercatat
+  const log = env.ctx.db_baca('log').rows.map((r) => r[2]);
+  ['admin.buat', 'anggota.resetSandi', 'anggota.koreksiSekolah', 'anggota.ubahStatus'].forEach((a) => assert.ok(log.includes(a), a));
+});
+
+test('admin: reset & nonaktifkan admin bawahan, tidak bisa terhadap atasan/sesama pusat', () => {
+  const { env, no, masuk, awal } = siapAdmin();
+  const tPusat = masuk(no.pusat, awal.sandi_sementara);
+  const kota = env.call('admin.buatAdmin', { username: no.kota, peran: 'kota', wilayah_sudin: 'Jakarta Pusat Wilayah I' }, tPusat).data;
+  const tKota = masuk(no.kota, kota.sandi_sementara);
+  const pusat2 = env.call('admin.buatAdmin', { username: no.kec, peran: 'pusat' }, tPusat);
+  assert.equal(pusat2.ok, true, pusat2.error);
+
+  assert.equal(env.call('admin.resetSandiAdmin', { username: no.pusat }, tKota).code, 'AKSES');
+  assert.equal(env.call('admin.resetSandiAdmin', { username: no.kec }, tPusat).code, 'AKSES'); // sesama pusat
+  assert.equal(env.call('admin.ubahStatusAdmin', { username: no.pusat, status: 'nonaktif' }, tPusat).code, 'AKSES'); // diri sendiri
+
+  const r = env.call('admin.resetSandiAdmin', { username: no.kota }, tPusat);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(env.call('admin.saya', {}, tKota).code, 'SESI');
+
+  env.call('admin.ubahStatusAdmin', { username: no.kota, status: 'nonaktif' }, tPusat);
+  assert.equal(env.call('admin.login', { username: no.kota, sandi: r.data.sandi_sementara }).code, 'NONAKTIF');
 });
 
 test('aksi tidak dikenal dan body rusak', () => {

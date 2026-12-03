@@ -122,6 +122,24 @@ function samaAman(a, b) {
   return beda === 0;
 }
 
+/** Huruf untuk sandi sementara (tanpa karakter yang mirip: 0/O, 1/l/I). */
+const HURUF_SANDI = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+
+/** Sandi sementara acak untuk reset oleh admin. */
+function sandiSementara(panjang) {
+  const hex = (Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  let s = '';
+  for (let i = 0; i < panjang; i++) {
+    s += HURUF_SANDI.charAt(parseInt(hex.substr(i * 4, 4), 16) % HURUF_SANDI.length);
+  }
+  return s;
+}
+
+/** Sidik hash sandi yang disimpan di sesi: sesi otomatis batal kalau sandi diganti/di-reset. */
+function sidikSandi(hash) {
+  return String(hash || '').slice(0, 16);
+}
+
 /** Sandi awal = 4 digit terakhir nomor HP. */
 function sandiDefault(hp) {
   return String(hp).slice(-4);

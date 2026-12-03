@@ -26,6 +26,20 @@ function api_rute_() {
     'anggota.gantiSandi': function (d, req) { return anggota_gantiSandi(d, req.token); },
     'anggota.setujuiData': function (d, req) { return anggota_setujuiData(d, req.token); },
     'anggota.keluar': function (d, req) { sesi_hapus(req.token); return true; },
+
+    // Admin (tahap 5a)
+    'admin.login': function (d) { return admin_login(d); },
+    'admin.saya': function (d, req) { return admin_saya(req.token); },
+    'admin.gantiSandi': function (d, req) { return admin_gantiSandi(d, req.token); },
+    'admin.keluar': function (d, req) { sesi_hapus(req.token); return true; },
+    'admin.daftarAdmin': function (d, req) { return admin_daftarAdmin(req.token); },
+    'admin.buatAdmin': function (d, req) { return admin_buatAdmin(d, req.token); },
+    'admin.resetSandiAdmin': function (d, req) { return admin_resetSandiAdmin(d, req.token); },
+    'admin.ubahStatusAdmin': function (d, req) { return admin_ubahStatusAdmin(d, req.token); },
+    'admin.cariAnggota': function (d, req) { return admin_cariAnggota(d, req.token); },
+    'admin.resetSandiAnggota': function (d, req) { return admin_resetSandiAnggota(d, req.token); },
+    'admin.ubahStatusAnggota': function (d, req) { return admin_ubahStatusAnggota(d, req.token); },
+    'admin.koreksiSekolah': function (d, req) { return admin_koreksiSekolah(d, req.token); },
   };
 }
 

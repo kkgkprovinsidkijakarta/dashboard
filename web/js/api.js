@@ -1,19 +1,27 @@
 // Pemanggil API Apps Script + penyimpanan sesi login.
 (function () {
-  const KUNCI_TOKEN = 'kkgk_token';
-
-  const sesi = {
-    token: () => sessionStorage.getItem(KUNCI_TOKEN),
-    simpan: (token) => sessionStorage.setItem(KUNCI_TOKEN, token),
-    hapus: () => sessionStorage.removeItem(KUNCI_TOKEN),
-    ada: () => !!sessionStorage.getItem(KUNCI_TOKEN),
-  };
+  function buatSesi(kunci) {
+    return {
+      token: () => sessionStorage.getItem(kunci),
+      simpan: (token) => sessionStorage.setItem(kunci, token),
+      hapus: () => sessionStorage.removeItem(kunci),
+      ada: () => !!sessionStorage.getItem(kunci),
+    };
+  }
+  const sesi = buatSesi('kkgk_token');            // sesi anggota
+  const sesiAdmin = buatSesi('kkgk_admin_token');  // sesi admin (terpisah)
 
   /**
    * Memanggil aksi API. Melempar Error dengan .code kalau server menolak.
    * Content-Type text/plain dipakai agar browser tidak mengirim CORS preflight.
+   * Aksi "admin.*" otomatis memakai sesi admin.
    */
   async function api(action, data) {
+    const s = action.indexOf('admin.') === 0 ? sesiAdmin : sesi;
+    return panggil(action, data, s);
+  }
+
+  async function panggil(action, data, sesi) {
     let res;
     try {
       res = await fetch(window.KKGK_CONFIG.API_URL, {
@@ -53,5 +61,5 @@
     return hasil;
   }
 
-  window.KKGK = Object.assign(window.KKGK || {}, { api: api, apiCache: apiCache, sesi: sesi });
+  window.KKGK = Object.assign(window.KKGK || {}, { api: api, apiCache: apiCache, sesi: sesi, sesiAdmin: sesiAdmin });
 })();

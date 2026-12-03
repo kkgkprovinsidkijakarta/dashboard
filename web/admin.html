@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · KKGK-SD Provinsi DKI Jakarta</title>
+  <link rel="icon" href="img/logo-kkgk.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/pemilih-sekolah.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="wadah">
+    <h1>Panel Admin</h1>
+    <p class="sub" id="sapaan">Khusus pengurus yang ditunjuk sebagai admin.</p>
+    <div id="pesan" hidden></div>
+
+    <!-- Kotak sandi sementara (setelah reset/buat akun) -->
+    <section id="kotak-sandi" class="kartu" hidden tabindex="-1" style="border-color:#d4a72c;background:#fffbea">
+      <h2>Sandi sementara</h2>
+      <p id="ks-untuk"></p>
+      <div class="nomor-besar" id="ks-sandi"></div>
+      <p class="bantuan">Berikan secara pribadi (jangan di grup). Sandi ini hanya ditampilkan sekali dan wajib diganti saat dipakai masuk.</p>
+      <button class="tombol tombol-kedua tombol-kecil" type="button" id="ks-tutup">Sudah dicatat, tutup</button>
+    </section>
+
+    <!-- Masuk -->
+    <form id="form-masuk" class="kartu wadah-sempit" style="margin-left:0" novalidate hidden>
+      <h2>Masuk admin</h2>
+      <div class="isian">
+        <label for="m-user">Username (nomor anggota)</label>
+        <input id="m-user" type="text" autocomplete="username" style="text-transform:uppercase" placeholder="KKGK-2025-00001-5">
+      </div>
+      <div class="isian">
+        <label for="m-sandi">Kata sandi admin</label>
+        <input id="m-sandi" type="password" autocomplete="current-password">
+        <span class="bantuan">Kata sandi admin berbeda dari kata sandi anggota.</span>
+      </div>
+      <button class="tombol" type="submit" id="m-tombol">Masuk</button>
+    </form>
+
+    <!-- Ganti sandi -->
+    <section id="panel-sandi" class="kartu wadah-sempit" style="margin-left:0" hidden>
+      <h2 id="ps-judul">Ganti kata sandi</h2>
+      <p id="ps-info" hidden>Anda masuk dengan sandi sementara. Buat kata sandi admin baru (minimal 8 karakter).</p>
+      <form id="form-sandi" novalidate>
+        <div class="isian"><label for="s-lama">Kata sandi saat ini</label><input id="s-lama" type="password" autocomplete="current-password"></div>
+        <div class="isian"><label for="s-baru">Kata sandi baru</label><input id="s-baru" type="password" autocomplete="new-password"></div>
+        <div class="isian"><label for="s-ulang">Ulangi kata sandi baru</label><input id="s-ulang" type="password" autocomplete="new-password"></div>
+        <button class="tombol" type="submit" id="s-tombol">Simpan kata sandi</button>
+      </form>
+    </section>
+
+    <!-- Panel utama -->
+    <div id="utama" hidden>
+      <div class="aksi" role="tablist" style="margin-bottom:16px">
+        <button class="tombol tombol-kedua" type="button" data-tab="anggota" id="tab-anggota">Anggota</button>
+        <button class="tombol tombol-kedua" type="button" data-tab="admin" id="tab-admin">Akun Admin</button>
+        <button class="tombol tombol-kedua" type="button" data-tab="sandi" id="tab-sandi">Ganti Sandi</button>
+        <button class="tombol tombol-kedua" type="button" id="tombol-keluar" style="margin-left:auto">Keluar</button>
+      </div>
+
+      <!-- Tab Anggota -->
+      <section id="isi-anggota" hidden>
+        <form id="form-cari" class="kartu" role="search">
+          <div class="baris" style="align-items:flex-end">
+            <div class="isian" style="flex:3 1 240px;margin:0">
+              <label for="c-q">Cari nama, nomor, HP, email, atau sekolah</label>
+              <input id="c-q" type="search" autocomplete="off" placeholder="kosongkan untuk menampilkan semua">
+            </div>
+            <div class="isian" style="flex:1 1 140px;margin:0">
+              <label for="c-status">Status</label>
+              <select id="c-status"><option value="">Semua</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select>
+            </div>
+            <div style="flex:0 0 auto"><button class="tombol" type="submit" id="c-tombol">Cari</button></div>
+          </div>
+          <div class="isian centang" style="margin:12px 0 0">
+            <input id="c-manual" type="checkbox">
+            <label for="c-manual" style="font-weight:400">Hanya anggota dengan sekolah diketik manual (perlu dikoreksi)</label>
+          </div>
+        </form>
+        <p class="sub" id="c-info"></p>
+        <div class="tabel-gulir kartu" style="padding:0" id="c-wadah" hidden>
+          <table class="responsif">
+            <thead><tr><th>No. Anggota</th><th>Nama</th><th>Sekolah</th><th>HP / Email</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="c-isi"></tbody>
+          </table>
+        </div>
+
+        <section id="panel-koreksi" class="kartu" hidden>
+          <h2>Koreksi sekolah: <span id="k-nama"></span></h2>
+          <p class="sub">Sekolah saat ini: <strong id="k-lama"></strong>. Pilih sekolah yang benar dari daftar.</p>
+          <div id="k-pemilih"></div>
+          <div class="aksi">
+            <button class="tombol" type="button" id="k-simpan">Simpan sekolah</button>
+            <button class="tombol tombol-kedua" type="button" id="k-batal">Batal</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- Tab Akun Admin -->
+      <section id="isi-admin" hidden>
+        <div class="tabel-gulir kartu" style="padding:0">
+          <table class="responsif">
+            <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Wilayah</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="a-isi"></tbody>
+          </table>
+        </div>
+
+        <form id="form-buat" class="kartu" novalidate hidden>
+          <h2>Buat akun admin</h2>
+          <p class="sub">Calon admin harus sudah terdaftar sebagai anggota aktif.</p>
+          <div class="baris">
+            <div class="isian">
+              <label for="b-user">Nomor anggota calon admin</label>
+              <input id="b-user" type="text" style="text-transform:uppercase" placeholder="KKGK-2025-00001-5">
+            </div>
+            <div class="isian">
+              <label for="b-peran">Peran</label>
+              <select id="b-peran"></select>
+            </div>
+          </div>
+          <div class="isian" id="b-wilayah-wadah" hidden>
+            <label for="b-wilayah">Wilayah sudin</label>
+            <select id="b-wilayah"></select>
+          </div>
+          <div class="isian" id="b-kec-wadah" hidden>
+            <label for="b-kec">Kecamatan</label>
+            <select id="b-kec"></select>
+          </div>
+          <button class="tombol" type="submit" id="b-tombol">Buat akun</button>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

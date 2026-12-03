@@ -176,11 +176,24 @@ function anggota_profil_(obj) {
  * Harus dipanggil di dalam db_denganLock.
  */
 function anggota_cekSandi_(tabel, a, sandi) {
+  const no = normalisasiNoAnggota(a.obj.no_anggota);
+  return auth_cekSandi_(tabel, a, sandi, {
+    id: no,
+    pesanNonaktif: 'Keanggotaan tidak aktif. Hubungi admin wilayah Anda.',
+    pesanSalah: 'Nomor anggota atau kata sandi salah.',
+  });
+}
+
+/**
+ * Pemeriksaan sandi bersama untuk anggota dan admin (kolom status, salt, hash_sandi,
+ * gagal_login, terkunci_sampai). Melempar AppError kalau gagal. Harus di dalam db_denganLock.
+ */
+function auth_cekSandi_(tabel, a, sandi, opsi) {
   const o = a.obj;
   const sekarang = new Date();
 
   if (!anggota_aktif_(o)) {
-    throw new AppError('Keanggotaan tidak aktif. Hubungi admin wilayah Anda.', 'NONAKTIF');
+    throw new AppError(opsi.pesanNonaktif, 'NONAKTIF');
   }
 
   const kunci = o.terkunci_sampai instanceof Date ? o.terkunci_sampai : null;
@@ -200,7 +213,7 @@ function anggota_cekSandi_(tabel, a, sandi) {
       gagal_login: 0,
       terkunci_sampai: new Date(sekarang.getTime() + CONFIG.LAMA_KUNCI_MENIT * 60000),
     });
-    db_log(normalisasiNoAnggota(o.no_anggota), 'anggota.terkunci', normalisasiNoAnggota(o.no_anggota), '');
+    db_log(opsi.id, tabel.kunci + '.terkunci', opsi.id, '');
     throw new AppError(
       'Terlalu banyak percobaan salah. Akun dikunci ' + CONFIG.LAMA_KUNCI_MENIT + ' menit.',
       'TERKUNCI'
@@ -208,7 +221,7 @@ function anggota_cekSandi_(tabel, a, sandi) {
   }
   db_ubah(tabel, a.noBaris, { gagal_login: gagal, terkunci_sampai: '' });
   throw new AppError(
-    'Nomor anggota atau kata sandi salah. Sisa percobaan: ' + (CONFIG.MAKS_GAGAL_LOGIN - gagal) + '.',
+    opsi.pesanSalah + ' Sisa percobaan: ' + (CONFIG.MAKS_GAGAL_LOGIN - gagal) + '.',
     'LOGIN_GAGAL'
   );
 }
@@ -220,6 +233,11 @@ function anggota_dariSesi_(tabel, token) {
   if (!a || !anggota_aktif_(a.obj)) {
     sesi_hapus(token);
     throw new AppError('Keanggotaan tidak aktif. Hubungi admin wilayah Anda.', 'NONAKTIF');
+  }
+  if (sesi.h !== sidikSandi(a.obj.hash_sandi)) {
+    // Sandi sudah diganti atau di-reset admin sejak sesi ini dibuat.
+    sesi_hapus(token);
+    throw new AppError('Sesi berakhir karena kata sandi berubah. Silakan masuk lagi.', 'SESI');
   }
   return a;
 }
@@ -335,7 +353,7 @@ function anggota_login(data) {
     if (!a) throw new AppError('Nomor anggota atau kata sandi salah.', 'LOGIN_GAGAL');
     anggota_cekSandi_(t, a, sandi);
 
-    const token = sesi_buat({ jenis: 'anggota', no_anggota: no });
+    const token = sesi_buat({ jenis: 'anggota', no_anggota: no, h: sidikSandi(a.obj.hash_sandi) });
     return {
       token: token,
       wajib_ganti_sandi: keBoolean(a.obj.wajib_ganti_sandi),
@@ -447,9 +465,10 @@ function anggota_gantiSandi(data, token) {
     }
 
     const salt = buatSalt();
+    const hashBaru = hashSandi(salt, sandiBaru);
     db_ubah(t, a.noBaris, {
       salt: salt,
-      hash_sandi: hashSandi(salt, sandiBaru),
+      hash_sandi: hashBaru,
       wajib_ganti_sandi: false,
       gagal_login: 0,
       terkunci_sampai: '',
@@ -457,6 +476,9 @@ function anggota_gantiSandi(data, token) {
     });
     const no = normalisasiNoAnggota(a.obj.no_anggota);
     db_log(no, 'anggota.gantiSandi', no, '');
-    return { pesan: 'Kata sandi berhasil diganti.' };
+    // Sesi lain (perangkat lain) otomatis batal; perangkat ini mendapat token baru.
+    sesi_hapus(token);
+    const tokenBaru = sesi_buat({ jenis: 'anggota', no_anggota: no, h: sidikSandi(hashBaru) });
+    return { pesan: 'Kata sandi berhasil diganti.', token: tokenBaru };
   });
 }

@@ -94,4 +94,7 @@ const SHEETS = {
 };
 
 const STATUS_ANGGOTA = { AKTIF: 'aktif', NONAKTIF: 'nonaktif' };
+const PERAN = { PUSAT: 'pusat', KOTA: 'kota', KECAMATAN: 'kecamatan' };
+CONFIG.SANDI_SEMENTARA_PANJANG = 8;
+CONFIG.ADMIN_CARI_MAKS = 50;
 const COUNTER_ANGGOTA = 'anggota_urut';

@@ -90,6 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     await sibuk($('tombol-sandi'), 'Menyimpan…', async () => {
       try {
         const h = await api('anggota.gantiSandi', { sandi_lama: lama, sandi_baru: baru });
+        if (h.token) sesi.simpan(h.token); // sesi lama dibatalkan server
         $('form-sandi').reset();
         await muat();
         pesan(kotakPesan, h.pesan, 'sukses');
