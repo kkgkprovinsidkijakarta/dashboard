@@ -59,11 +59,70 @@
     <!-- Panel utama -->
     <div id="utama" hidden>
       <div class="aksi" role="tablist" style="margin-bottom:16px">
+        <button class="tombol tombol-kedua" type="button" data-tab="kegiatan" id="tab-kegiatan">Kegiatan</button>
         <button class="tombol tombol-kedua" type="button" data-tab="anggota" id="tab-anggota">Anggota</button>
         <button class="tombol tombol-kedua" type="button" data-tab="admin" id="tab-admin">Akun Admin</button>
         <button class="tombol tombol-kedua" type="button" data-tab="sandi" id="tab-sandi">Ganti Sandi</button>
         <button class="tombol tombol-kedua" type="button" id="tombol-keluar" style="margin-left:auto">Keluar</button>
       </div>
+
+      <!-- Tab Kegiatan -->
+      <section id="isi-kegiatan" hidden>
+        <div class="kartu baris" style="align-items:flex-end">
+          <div class="isian" style="flex:1 1 200px;margin:0">
+            <label for="g-status">Tampilkan</label>
+            <select id="g-status">
+              <option value="">Semua kegiatan</option>
+              <option value="diajukan">Menunggu verifikasi</option>
+              <option value="disetujui">Disetujui (akan datang)</option>
+              <option value="ditolak">Ditolak</option>
+              <option value="selesai">Selesai</option>
+              <option value="dibatalkan">Dibatalkan</option>
+            </select>
+          </div>
+          <div style="flex:0 0 auto"><button class="tombol" type="button" id="g-baru">+ Ajukan kegiatan</button></div>
+        </div>
+
+        <form id="form-kegiatan" class="kartu" novalidate hidden>
+          <h2 id="fk-judul-form">Ajukan kegiatan</h2>
+          <p class="sub" id="fk-info"></p>
+          <div class="isian"><label for="fk-judul">Judul kegiatan</label><input id="fk-judul" type="text" maxlength="200"></div>
+          <div class="baris">
+            <div class="isian"><label for="fk-mulai">Tanggal mulai</label><input id="fk-mulai" type="date"></div>
+            <div class="isian"><label for="fk-selesai">Tanggal selesai <span class="opsional">(kosongkan jika 1 hari)</span></label><input id="fk-selesai" type="date"></div>
+            <div class="isian"><label for="fk-jp">JP (jam pelajaran)</label><input id="fk-jp" type="number" min="1" max="200" inputmode="numeric"></div>
+          </div>
+          <div class="isian">
+            <span class="label">Jenis</span>
+            <div class="pilihan-radio">
+              <label><input type="radio" name="fk-jenis" value="luring" checked> Luring (tatap muka)</label>
+              <label><input type="radio" name="fk-jenis" value="daring"> Daring</label>
+            </div>
+          </div>
+          <div class="isian" id="fk-tempat-wadah"><label for="fk-tempat">Tempat</label><input id="fk-tempat" type="text" maxlength="300" placeholder="contoh: Aula SDN Gambir 01"></div>
+          <div class="isian" id="fk-tautan-wadah" hidden><label for="fk-tautan">Tautan (Zoom/Meet/YouTube)</label><input id="fk-tautan" type="url" placeholder="https://"></div>
+          <div class="isian"><label for="fk-narsum">Narasumber</label><input id="fk-narsum" type="text" maxlength="300"></div>
+          <fieldset>
+            <legend>Penandatangan sertifikat</legend>
+            <div class="baris">
+              <div class="isian"><label for="fk-ttd-nama">Nama lengkap dan gelar</label><input id="fk-ttd-nama" type="text" maxlength="300"></div>
+              <div class="isian"><label for="fk-ttd-jabatan">Jabatan</label><input id="fk-ttd-jabatan" type="text" maxlength="300" placeholder="contoh: Ketua KKGK-SD Jakarta Pusat I"></div>
+            </div>
+            <span class="bantuan">Tanda tangan (gambar) diunggah nanti saat fitur sertifikat tersedia.</span>
+          </fieldset>
+          <div class="aksi">
+            <button class="tombol" type="submit" id="fk-simpan">Ajukan</button>
+            <button class="tombol tombol-kedua" type="button" id="fk-batal">Batal</button>
+          </div>
+        </form>
+
+        <div class="tabel-gulir kartu" style="padding:0">
+          <table class="responsif">
+            <thead><tr><th>Tanggal</th><th>Kegiatan</th><th>Penyelenggara</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="g-isi"></tbody>
+          </table>
+        </div>
+      </section>
 
       <!-- Tab Anggota -->
       <section id="isi-anggota" hidden>

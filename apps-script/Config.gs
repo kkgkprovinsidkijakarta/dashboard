@@ -66,7 +66,7 @@ const SHEETS = {
       'penandatangan_nama', 'penandatangan_jabatan', 'ttd_file_id',
       'status', 'diajukan_oleh', 'diajukan_at', 'diverifikasi_oleh', 'diverifikasi_at', 'catatan_verifikasi',
     ],
-    teks: ['id_kegiatan'],
+    teks: ['id_kegiatan', 'tanggal_mulai', 'tanggal_selesai', 'diajukan_oleh', 'diverifikasi_oleh'],
   },
   kehadiran: {
     nama: 'kehadiran',
@@ -95,6 +95,10 @@ const SHEETS = {
 
 const STATUS_ANGGOTA = { AKTIF: 'aktif', NONAKTIF: 'nonaktif' };
 const PERAN = { PUSAT: 'pusat', KOTA: 'kota', KECAMATAN: 'kecamatan' };
+const COUNTER_KEGIATAN = 'kegiatan_urut';
+const STATUS_KEGIATAN = { DIAJUKAN: 'diajukan', DISETUJUI: 'disetujui', DITOLAK: 'ditolak', DIBATALKAN: 'dibatalkan' };
+CONFIG.KEGIATAN_MIN_HARI_PENGAJUAN = 3;   // pengajuan paling lambat H-3
+CONFIG.KEGIATAN_MAKS_HARI = 14;           // satu kegiatan paling lama 14 hari
 CONFIG.SANDI_SEMENTARA_PANJANG = 8;
 CONFIG.ADMIN_CARI_MAKS = 50;
 const COUNTER_ANGGOTA = 'anggota_urut';

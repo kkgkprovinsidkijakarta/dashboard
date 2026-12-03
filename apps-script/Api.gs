@@ -40,6 +40,14 @@ function api_rute_() {
     'admin.resetSandiAnggota': function (d, req) { return admin_resetSandiAnggota(d, req.token); },
     'admin.ubahStatusAnggota': function (d, req) { return admin_ubahStatusAnggota(d, req.token); },
     'admin.koreksiSekolah': function (d, req) { return admin_koreksiSekolah(d, req.token); },
+
+    // Kegiatan (tahap 5b)
+    'admin.ajukanKegiatan': function (d, req) { return kegiatan_ajukan(d, req.token); },
+    'admin.ubahKegiatan': function (d, req) { return kegiatan_ubah(d, req.token); },
+    'admin.batalkanKegiatan': function (d, req) { return kegiatan_batalkan(d, req.token); },
+    'admin.verifikasiKegiatan': function (d, req) { return kegiatan_verifikasi(d, req.token); },
+    'admin.daftarKegiatan': function (d, req) { return kegiatan_daftarAdmin(d, req.token); },
+    'kegiatan.agenda': function () { return kegiatan_agenda(); },
   };
 }
 

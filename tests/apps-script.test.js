@@ -97,15 +97,16 @@ function buatLingkungan() {
       getUuid: () => crypto.randomUUID(),
       formatDate: (d, tz, pola) => {
         const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-          timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+          timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
         }).formatToParts(d).map((x) => [x.type, x.value]));
-        return pola.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day);
+        return pola.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day)
+          .replace('HH', p.hour).replace('mm', p.minute);
       },
     },
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Api'].forEach((f) => {
+  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Api'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), ctx, { filename: f + '.gs' });
   });
   const call = (action, data, token) => JSON.parse(
@@ -615,6 +616,102 @@ test('admin: reset & nonaktifkan admin bawahan, tidak bisa terhadap atasan/sesam
 
   env.call('admin.ubahStatusAdmin', { username: no.kota, status: 'nonaktif' }, tPusat);
   assert.equal(env.call('admin.login', { username: no.kota, sandi: r.data.sandi_sementara }).code, 'NONAKTIF');
+});
+
+// ---------- Kegiatan (tahap 5b) ----------
+
+function siapKegiatan() {
+  const s = siapAdmin();
+  const { env, no, masuk, awal } = s;
+  const tPusat = masuk(no.pusat, awal.sandi_sementara);
+  const kota = env.call('admin.buatAdmin', { username: no.kota, peran: 'kota', wilayah_sudin: 'Jakarta Pusat Wilayah I' }, tPusat).data;
+  const tKota = masuk(no.kota, kota.sandi_sementara);
+  const kec = env.call('admin.buatAdmin', { username: no.kec, peran: 'kecamatan', kecamatan: 'Gambir' }, tKota).data;
+  const tKec = masuk(no.kec, kec.sandi_sementara);
+  const hariIni = env.ctx.hariIniJakarta();
+  const tgl = (n) => new Date(Date.parse(hariIni + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const isian = (ekstra) => ({
+    judul: 'Pelatihan Pembelajaran Mendalam', tanggal_mulai: tgl(5), jenis: 'luring', tempat: 'SDN Gambir 01',
+    jp: 8, narasumber: 'Dr. Narasumber', penandatangan_nama: 'Ketua KKGK', penandatangan_jabatan: 'Ketua', ...(ekstra || {}),
+  });
+  return { ...s, tPusat, tKota, tKec, tgl, isian };
+}
+
+test('kegiatan: validasi isian dan batas H-3', () => {
+  const { env, tKota, tgl, isian } = siapKegiatan();
+  const cek = (ekstra) => env.call('admin.ajukanKegiatan', isian(ekstra), tKota);
+  assert.match(cek({ tanggal_mulai: tgl(1) }).error, /H-3/);
+  assert.equal(cek({ tanggal_mulai: '2026-02-30' }).code, 'VALIDASI');
+  assert.match(cek({ tanggal_selesai: tgl(4) }).error, /sebelum/);
+  assert.match(cek({ tanggal_selesai: tgl(25) }).error, /14 hari/);
+  assert.match(cek({ jenis: 'daring', tautan: 'zoom.us/123' }).error, /https/);
+  assert.match(cek({ jenis: 'luring', tempat: '' }).error, /Tempat/);
+  assert.match(cek({ jp: 0 }).error, /JP/);
+  assert.match(cek({ penandatangan_nama: '' }).error, /penandatangan/);
+  assert.equal(cek({ tanggal_mulai: tgl(3) }).ok, true); // tepat H-3 boleh
+});
+
+test('kegiatan: lingkup, verifikasi pusat, ajukan ulang setelah ditolak', () => {
+  const { env, tPusat, tKota, tKec, tgl, isian } = siapKegiatan();
+  const kKota = env.call('admin.ajukanKegiatan', isian(), tKota);
+  assert.equal(kKota.ok, true, kKota.error);
+  assert.match(kKota.data.id_kegiatan, /^KEG-\d{4}-0001$/);
+  assert.equal(kKota.data.level, 'kota');
+  assert.equal(kKota.data.status, 'diajukan');
+  assert.equal(kKota.data.wilayah_sudin, 'Jakarta Pusat Wilayah I');
+  const kKec = env.call('admin.ajukanKegiatan', isian({ judul: 'KKG Kecamatan Gambir', jenis: 'daring', tempat: '', tautan: 'https://meet.google.com/abc' }), tKec).data;
+  assert.equal(kKec.level, 'kecamatan');
+  assert.equal(kKec.kecamatan, 'Gambir');
+
+  assert.equal(env.call('admin.daftarKegiatan', {}, tPusat).data.length, 2);
+  assert.equal(env.call('admin.daftarKegiatan', {}, tKota).data.length, 2);
+  assert.deepEqual(env.call('admin.daftarKegiatan', {}, tKec).data.map((k) => k.id_kegiatan), [kKec.id_kegiatan]);
+  assert.equal(env.call('admin.daftarKegiatan', {}, tPusat).data[0].boleh_verifikasi, true);
+
+  // Hanya pusat yang memverifikasi; tolak wajib alasan
+  assert.equal(env.call('admin.verifikasiKegiatan', { id_kegiatan: kKec.id_kegiatan, keputusan: 'setujui' }, tKota).code, 'AKSES');
+  assert.equal(env.call('admin.verifikasiKegiatan', { id_kegiatan: kKec.id_kegiatan, keputusan: 'tolak' }, tPusat).code, 'VALIDASI');
+  const tolak = env.call('admin.verifikasiKegiatan', { id_kegiatan: kKec.id_kegiatan, keputusan: 'tolak', catatan: 'Lengkapi narasumber' }, tPusat);
+  assert.equal(tolak.data.status, 'ditolak');
+
+  // Admin kota tidak boleh mengubah kegiatan kecamatan; kecamatan memperbaiki → diajukan ulang
+  assert.equal(env.call('admin.ubahKegiatan', { ...isian(), id_kegiatan: kKec.id_kegiatan }, tKota).code, 'AKSES');
+  const ulang = env.call('admin.ubahKegiatan', { ...isian({ narasumber: 'Dr. A dan Dr. B' }), id_kegiatan: kKec.id_kegiatan }, tKec);
+  assert.equal(ulang.ok, true, ulang.error);
+  assert.equal(ulang.data.status, 'diajukan');
+
+  const setuju = env.call('admin.verifikasiKegiatan', { id_kegiatan: kKec.id_kegiatan, keputusan: 'setujui' }, tPusat);
+  assert.equal(setuju.data.status, 'disetujui');
+  assert.equal(env.call('admin.ubahKegiatan', { ...isian(), id_kegiatan: kKec.id_kegiatan }, tKec).code, 'VALIDASI');
+  assert.equal(env.call('admin.verifikasiKegiatan', { id_kegiatan: kKec.id_kegiatan, keputusan: 'tolak', catatan: 'lagi lagi' }, tPusat).code, 'VALIDASI');
+
+  // Tercatat di log
+  const log = env.ctx.db_baca('log').rows.map((r) => r[2]);
+  ['kegiatan.ajukan', 'kegiatan.tolak', 'kegiatan.ubah', 'kegiatan.setujui'].forEach((a) => assert.ok(log.includes(a), a));
+});
+
+test('kegiatan: pusat langsung disetujui, agenda publik, pembatalan', () => {
+  const { env, tPusat, tKota, tKec, tgl, isian } = siapKegiatan();
+  const prov = env.call('admin.ajukanKegiatan', isian({ judul: 'Rakor Provinsi', tanggal_mulai: tgl(0) }), tPusat);
+  assert.equal(prov.ok, true, prov.error); // pusat tidak terikat H-3
+  assert.equal(prov.data.status, 'disetujui');
+  assert.equal(prov.data.level, 'provinsi');
+  env.call('admin.ajukanKegiatan', isian({ judul: 'Masih Diajukan Kota' }), tKota);
+  const daring = env.call('admin.ajukanKegiatan', isian({ judul: 'Webinar Gambir', jenis: 'daring', tempat: '', tautan: 'https://zoom.us/j/1' }), tKec).data;
+  env.call('admin.verifikasiKegiatan', { id_kegiatan: daring.id_kegiatan, keputusan: 'setujui' }, tPusat);
+
+  const agenda = env.call('kegiatan.agenda').data;
+  assert.deepEqual(agenda.map((k) => k.judul), ['Rakor Provinsi', 'Webinar Gambir']);
+  assert.equal(agenda[1].tempat, 'Daring');
+  assert.equal(agenda[1].tautan, undefined); // tautan tidak dibuka di agenda publik
+  assert.equal(agenda[0].penandatangan_nama, undefined);
+
+  // Kota tidak boleh membatalkan kegiatan kecamatan; kecamatan boleh, wajib alasan
+  assert.equal(env.call('admin.batalkanKegiatan', { id_kegiatan: daring.id_kegiatan, alasan: 'x y z' }, tKota).code, 'AKSES');
+  assert.equal(env.call('admin.batalkanKegiatan', { id_kegiatan: daring.id_kegiatan, alasan: '' }, tKec).code, 'VALIDASI');
+  const batal = env.call('admin.batalkanKegiatan', { id_kegiatan: daring.id_kegiatan, alasan: 'Narasumber berhalangan' }, tKec);
+  assert.equal(batal.data.status, 'dibatalkan');
+  assert.deepEqual(env.call('kegiatan.agenda').data.map((k) => k.judul), ['Rakor Provinsi']);
 });
 
 test('aksi tidak dikenal dan body rusak', () => {

@@ -118,6 +118,19 @@ const { ok, data, error, code } = await res.json();
 | `admin.ubahStatusAnggota` | `no_anggota, status` | pusat, kota | data anggota |
 | `admin.koreksiSekolah` | `no_anggota, npsn` | pusat, kota (sekolah di wilayahnya) | data anggota |
 
+**Aksi kegiatan (tahap 5b):**
+
+| `action` | `data` | Siapa | Hasil |
+|---|---|---|---|
+| `admin.ajukanKegiatan` | `judul, tanggal_mulai, tanggal_selesai?, jenis (luring/daring), tempat / tautan, jp, narasumber, penandatangan_nama, penandatangan_jabatan` | semua admin | kegiatan (pusat: langsung `disetujui`, level provinsi) |
+| `admin.ubahKegiatan` | `id_kegiatan` + isian | penyelenggara / pusat, saat `diajukan` atau `ditolak` | kegiatan (yang `ditolak` menjadi `diajukan` lagi) |
+| `admin.batalkanKegiatan` | `id_kegiatan, alasan` | penyelenggara / pusat | kegiatan `dibatalkan` |
+| `admin.verifikasiKegiatan` | `id_kegiatan, keputusan (setujui/tolak), catatan` (wajib kalau tolak) | pusat | kegiatan |
+| `admin.daftarKegiatan` | `status?` | semua admin (sesuai lingkup) | daftar + `boleh_ubah`, `boleh_verifikasi` |
+| `kegiatan.agenda` | – | publik | kegiatan disetujui yang belum lewat (tanpa tautan daring & penandatangan) |
+
+Aturan: tanggal disimpan sebagai teks `yyyy-MM-dd`. Pengajuan oleh admin kota/kecamatan paling lambat **H-3**. Satu kegiatan paling lama 14 hari. Kegiatan disetujui yang tanggal selesainya sudah lewat ditampilkan sebagai `selesai`. ID kegiatan berformat `KEG-<tahun>-<4 digit>`.
+
 Kode error tambahan: `AKSES` (di luar wewenang atau wilayah).
 
 Kode error (`code`) yang perlu ditangani frontend:
@@ -157,7 +170,12 @@ Nomor yang diketik di editor akan tertimpa saat `npm run push` berikutnya. Ini t
 |---|---|---|---|
 | Pusat | Semua anggota | Admin pusat & kota | Admin kota |
 | Kota | Anggota di wilayahnya | Admin kecamatan di wilayahnya | Admin kecamatan di wilayahnya |
-| Kecamatan | – (mengurus kegiatan, tahap 5b) | – | – |
+| Kecamatan | – | – | – |
+
+**Kegiatan:**
+- Admin kota dan kecamatan **mengajukan** kegiatan di wilayahnya.
+- Admin pusat **menyetujui atau menolak**, dengan alasan. Kegiatan tingkat provinsi yang dibuat admin pusat langsung disetujui.
+- Admin kota bisa melihat kegiatan kecamatan di wilayahnya, tetapi tidak bisa mengubahnya.
 
 Reset sandi menghasilkan **sandi sementara acak 8 karakter** yang ditampilkan sekali dan wajib diganti saat dipakai. Semua tindakan admin dicatat di sheet `log`.
 

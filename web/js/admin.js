@@ -49,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!saya.wajib_ganti_sandi) {
       const kelolaAnggota = saya.peran === 'pusat' || saya.peran === 'kota';
       tampil('tab-anggota', kelolaAnggota);
-      bukaTab(kelolaAnggota ? 'anggota' : 'admin');
+      bukaTab('kegiatan');
     }
   }
 
@@ -65,9 +65,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------- Tab ----------
   function bukaTab(nama) {
-    ['anggota', 'admin', 'sandi'].forEach((t) => {
+    ['kegiatan', 'anggota', 'admin', 'sandi'].forEach((t) => {
       $('tab-' + t).classList.toggle('tombol-kedua', t !== nama);
     });
+    tampil('isi-kegiatan', nama === 'kegiatan');
+    if (nama === 'kegiatan') muatKegiatan();
     tampil('isi-anggota', nama === 'anggota');
     tampil('isi-admin', nama === 'admin');
     tampil('panel-sandi', nama === 'sandi' || (saya && saya.wajib_ganti_sandi));
@@ -199,6 +201,156 @@ document.addEventListener('DOMContentLoaded', () => {
         tampil('panel-koreksi', false);
         pesan(kotakPesan, 'Sekolah ' + h.nama + ' diperbarui menjadi ' + h.nama_sekolah + '.', 'sukses');
         cariAnggota();
+      } catch (e) { galat(e); }
+    });
+  });
+
+  // ---------- Kegiatan ----------
+  const NAMA_STATUS = {
+    diajukan: 'Menunggu verifikasi', disetujui: 'Disetujui', ditolak: 'Ditolak',
+    selesai: 'Selesai', dibatalkan: 'Dibatalkan',
+  };
+  let ubahId = null;
+
+  function formatTgl(s) {
+    if (!s) return '-';
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  }
+  function rentang(k) {
+    return k.tanggal_selesai && k.tanggal_selesai !== k.tanggal_mulai
+      ? formatTgl(k.tanggal_mulai) + ' – ' + formatTgl(k.tanggal_selesai) : formatTgl(k.tanggal_mulai);
+  }
+  function penyelenggara(k) {
+    if (k.level === 'provinsi') return 'Provinsi DKI Jakarta';
+    return wilayahSingkat(k.wilayah_sudin) + (k.level === 'kecamatan' ? ' · Kec. ' + k.kecamatan : '');
+  }
+
+  async function muatKegiatan() {
+    $('g-isi').replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'memuat' }, 'Memuat…')));
+    try {
+      const daftar = await api('admin.daftarKegiatan', { status: $('g-status').value });
+      if (!daftar.length) {
+        $('g-isi').replaceChildren(el('tr', {}, el('td', { colspan: '5' }, 'Belum ada kegiatan.')));
+        return;
+      }
+      $('g-isi').replaceChildren(...daftar.map(barisKegiatan));
+    } catch (e) { galat(e); }
+  }
+  $('g-status').addEventListener('change', muatKegiatan);
+
+  function barisKegiatan(k) {
+    const tombol = [];
+    const kecil = 'tombol tombol-kedua tombol-kecil';
+    if (k.boleh_verifikasi) {
+      tombol.push(el('button', { class: 'tombol tombol-kecil', type: 'button', onclick: (ev) => verifikasi(k, 'setujui', ev.currentTarget) }, 'Setujui'));
+      tombol.push(el('button', { class: kecil, type: 'button', onclick: (ev) => verifikasi(k, 'tolak', ev.currentTarget) }, 'Tolak'));
+    }
+    if (k.boleh_ubah && (k.status === 'diajukan' || k.status === 'ditolak')) {
+      tombol.push(el('button', { class: kecil, type: 'button', onclick: () => bukaForm(k) }, k.status === 'ditolak' ? 'Perbaiki & ajukan ulang' : 'Ubah'));
+    }
+    if (k.boleh_ubah && k.status !== 'dibatalkan' && k.status_tampil !== 'selesai') {
+      tombol.push(el('button', { class: kecil, type: 'button', onclick: (ev) => batalkan(k, ev.currentTarget) }, 'Batalkan'));
+    }
+    return el('tr', {},
+      el('td', { 'data-label': 'Tanggal' }, rentang(k)),
+      el('td', { 'data-label': 'Kegiatan' }, el('strong', {}, k.judul),
+        el('div', { class: 'bantuan' }, k.id_kegiatan + ' · ' + k.jp + ' JP · ' + (k.jenis === 'daring' ? 'Daring' : k.tempat)),
+        el('div', { class: 'bantuan' }, 'Narasumber: ' + k.narasumber),
+        el('div', { class: 'bantuan' }, 'Penandatangan: ' + k.penandatangan_nama + ' (' + k.penandatangan_jabatan + ')')),
+      el('td', { 'data-label': 'Penyelenggara' }, penyelenggara(k), el('div', { class: 'bantuan' }, 'oleh ' + k.diajukan_oleh)),
+      el('td', { 'data-label': 'Status' }, NAMA_STATUS[k.status_tampil] || k.status_tampil,
+        k.catatan_verifikasi ? el('div', { class: 'bantuan' }, k.catatan_verifikasi) : null),
+      el('td', { 'data-label': 'Aksi' }, tombol.length ? el('div', { class: 'aksi', style: 'margin:0' }, tombol) : '-'));
+  }
+
+  async function verifikasi(k, keputusan, tombol) {
+    let catatan = '';
+    if (keputusan === 'tolak') {
+      catatan = prompt('Alasan penolakan "' + k.judul + '" (akan dibaca pengaju):', '');
+      if (catatan === null) return;
+    } else if (!confirm('Setujui kegiatan "' + k.judul + '" (' + rentang(k) + ')?')) {
+      return;
+    }
+    await sibuk(tombol, '…', async () => {
+      try {
+        await api('admin.verifikasiKegiatan', { id_kegiatan: k.id_kegiatan, keputusan, catatan });
+        pesan(kotakPesan, 'Kegiatan ' + (keputusan === 'setujui' ? 'disetujui' : 'ditolak') + '.', 'sukses');
+        muatKegiatan();
+      } catch (e) { galat(e); }
+    });
+  }
+
+  async function batalkan(k, tombol) {
+    const alasan = prompt('Alasan membatalkan "' + k.judul + '":', '');
+    if (alasan === null) return;
+    await sibuk(tombol, '…', async () => {
+      try {
+        await api('admin.batalkanKegiatan', { id_kegiatan: k.id_kegiatan, alasan });
+        pesan(kotakPesan, 'Kegiatan dibatalkan.', 'sukses');
+        muatKegiatan();
+      } catch (e) { galat(e); }
+    });
+  }
+
+  function jenisTerpilih() { return document.querySelector('input[name="fk-jenis"]:checked').value; }
+  function aturJenis() {
+    const daring = jenisTerpilih() === 'daring';
+    tampil('fk-tempat-wadah', !daring);
+    tampil('fk-tautan-wadah', daring);
+  }
+  document.querySelectorAll('input[name="fk-jenis"]').forEach((r) => r.addEventListener('change', aturJenis));
+
+  function bukaForm(k) {
+    ubahId = k ? k.id_kegiatan : null;
+    $('fk-judul-form').textContent = k ? 'Ubah kegiatan ' + k.id_kegiatan : 'Ajukan kegiatan';
+    $('fk-simpan').textContent = k ? (k.status === 'ditolak' ? 'Simpan & ajukan ulang' : 'Simpan perubahan') : (saya.peran === 'pusat' ? 'Simpan kegiatan' : 'Ajukan');
+    $('fk-info').textContent = saya.peran === 'pusat'
+      ? 'Kegiatan tingkat provinsi langsung berstatus disetujui.'
+      : 'Pengajuan paling lambat 3 hari sebelum kegiatan. Kegiatan baru tampil di agenda setelah disetujui admin provinsi.';
+    $('fk-judul').value = k ? k.judul : '';
+    $('fk-mulai').value = k ? k.tanggal_mulai : '';
+    $('fk-selesai').value = k && k.tanggal_selesai !== k.tanggal_mulai ? k.tanggal_selesai : '';
+    $('fk-jp').value = k ? k.jp : '';
+    document.querySelector('input[name="fk-jenis"][value="' + (k ? k.jenis : 'luring') + '"]').checked = true;
+    $('fk-tempat').value = k ? k.tempat : '';
+    $('fk-tautan').value = k ? k.tautan : '';
+    $('fk-narsum').value = k ? k.narasumber : '';
+    $('fk-ttd-nama').value = k ? k.penandatangan_nama : '';
+    $('fk-ttd-jabatan').value = k ? k.penandatangan_jabatan : '';
+    aturJenis();
+    tampil('form-kegiatan', true);
+    $('form-kegiatan').scrollIntoView({ behavior: 'smooth' });
+    $('fk-judul').focus();
+  }
+  $('g-baru').addEventListener('click', () => bukaForm(null));
+  $('fk-batal').addEventListener('click', () => tampil('form-kegiatan', false));
+
+  $('form-kegiatan').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    pesan(kotakPesan, '');
+    const daring = jenisTerpilih() === 'daring';
+    const data = {
+      judul: $('fk-judul').value.trim(),
+      tanggal_mulai: $('fk-mulai').value,
+      tanggal_selesai: $('fk-selesai').value,
+      jp: Number($('fk-jp').value),
+      jenis: jenisTerpilih(),
+      tempat: daring ? '' : $('fk-tempat').value.trim(),
+      tautan: daring ? $('fk-tautan').value.trim() : '',
+      narasumber: $('fk-narsum').value.trim(),
+      penandatangan_nama: $('fk-ttd-nama').value.trim(),
+      penandatangan_jabatan: $('fk-ttd-jabatan').value.trim(),
+    };
+    if (!data.judul || !data.tanggal_mulai || !data.jp) return pesan(kotakPesan, 'Judul, tanggal mulai, dan JP wajib diisi.', 'galat');
+    await sibuk($('fk-simpan'), 'Menyimpan…', async () => {
+      try {
+        const h = ubahId
+          ? await api('admin.ubahKegiatan', Object.assign({ id_kegiatan: ubahId }, data))
+          : await api('admin.ajukanKegiatan', data);
+        tampil('form-kegiatan', false);
+        pesan(kotakPesan, h.id_kegiatan + ' tersimpan dengan status: ' + (NAMA_STATUS[h.status] || h.status) + '.', 'sukses');
+        muatKegiatan();
       } catch (e) { galat(e); }
     });
   });

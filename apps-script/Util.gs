@@ -147,6 +147,21 @@ function sandiDefault(hp) {
 
 // ---------- Tanggal ----------
 
+/** 'yyyy-MM-dd' yang valid → nomor hari (UTC) untuk dibandingkan; selain itu null. */
+function hariDariTanggal(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = new Date(t);
+  if (d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCDate() !== Number(m[3])) return null;
+  return Math.round(t / 86400000);
+}
+
+/** Tanggal hari ini di Jakarta, format yyyy-MM-dd. */
+function hariIniJakarta() {
+  return formatTanggal(new Date(), 'yyyy-MM-dd');
+}
+
 function formatTanggal(d, pola) {
   if (!(d instanceof Date)) return d === undefined || d === null ? '' : String(d);
   return Utilities.formatDate(d, CONFIG.ZONA_WAKTU, pola || 'yyyy-MM-dd');
