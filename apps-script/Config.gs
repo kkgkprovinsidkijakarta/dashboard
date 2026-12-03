@@ -86,6 +86,14 @@ const SHEETS = {
     headers: ['kunci', 'nilai'],
     teks: ['kunci'],
   },
+  impor_pengurus: {
+    nama: 'impor_pengurus',
+    headers: [
+      'status', 'catatan', 'nama', 'jabatan', 'unit_kerja', 'wilayah_sumber', 'hp', 'email',
+      'npsn', 'sekolah_cocok', 'no_anggota', 'hp_asli', 'email_asli', 'sumber_file', 'sumber_sheet',
+    ],
+    teks: ['hp', 'npsn', 'no_anggota', 'hp_asli'],
+  },
   log: {
     nama: 'log',
     headers: ['waktu', 'pelaku', 'aksi', 'target', 'detail'],

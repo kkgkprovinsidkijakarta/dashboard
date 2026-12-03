@@ -56,6 +56,7 @@ function buatSheetTiruan(nama) {
     getLastColumn: lastCol,
     getMaxRows: () => MAX_ROWS,
     setFrozenRows: () => {},
+    clearContents: () => { data.length = 0; },
   };
 }
 
@@ -106,7 +107,7 @@ function buatLingkungan() {
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Api'].forEach((f) => {
+  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Impor', 'Api'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), ctx, { filename: f + '.gs' });
   });
   const call = (action, data, token) => JSON.parse(
@@ -712,6 +713,103 @@ test('kegiatan: pusat langsung disetujui, agenda publik, pembatalan', () => {
   const batal = env.call('admin.batalkanKegiatan', { id_kegiatan: daring.id_kegiatan, alasan: 'Narasumber berhalangan' }, tKec);
   assert.equal(batal.data.status, 'dibatalkan');
   assert.deepEqual(env.call('kegiatan.agenda').data.map((k) => k.judul), ['Rakor Provinsi']);
+});
+
+// ---------- Impor pengurus (data contoh buatan) ----------
+
+test('impor: pembersihan HP, email, dan kunci sekolah', () => {
+  const { ctx } = buatLingkungan();
+  assert.equal(ctx.impor_bersihHp('\\*081314846505'), '081314846505');
+  assert.equal(ctx.impor_bersihHp('81,314,846,505'), '081314846505');
+  assert.equal(ctx.impor_bersihHp('0857-1744-3925'), '085717443925');
+  assert.equal(ctx.impor_bersihHp(81290829834), '081290829834');
+  assert.equal(ctx.impor_bersihHp(0.085923553), null); // rusak oleh Excel
+  assert.equal(ctx.impor_bersihHp(''), null);
+  assert.equal(ctx.impor_bersihEmail(' Nama@Guru.SD.belajar.id '), 'nama@guru.sd.belajar.id');
+  assert.equal(ctx.impor_bersihEmail('orang@gmail,com'), 'orang@gmail.com');
+  assert.equal(ctx.impor_bersihEmail('derma. l29@x.id'), 'derma.l29@x.id');
+  const k = ctx.impor_kunciSekolah;
+  assert.equal(k('SDN Cideng 02'), k('SD NEGERI CIDENG 02 PAGI'));
+  assert.equal(k('SDN Cideng 02 Pg.'), k('SDN Cideng 02'));
+  assert.equal(k('SDS Darussalam'), k('SD DARUSSALAM'));
+  assert.equal(k('SDN Kebon Kosong 01 Pagi '), k('SD NEGERI KEBON KOSONG 1'));
+  assert.notEqual(k('SDN Cideng 02'), k('SDN Cideng 20'));
+});
+
+function lembarContoh(wilayah, baris) {
+  return [
+    ['"SUSUNAN KEPENGURUSAN KKGK SD"', '', '', '', '', '', '', '', '', ''],
+    ['WILAYAH : ' + wilayah, '', '', '', '', '', '', '', '', ''],
+    ['NO', 'JABATAN', 'NAMA LENGKAP', 'UNIT KERJA', 'MENGAJAR KELAS', 'NIP/NIKKI', 'NRK (jika ada)', 'NIK', 'NO HP', 'EMAIL BELAJAR ID'],
+    ...baris.map((b, i) => [i + 1, b[0], b[1], b[2], '', '199901012020121001', '', '3171000000000001', b[3], b[4]]),
+  ];
+}
+
+test('impor: urai sheet hanya kolom yang dibutuhkan, lewati baris kosong', () => {
+  const { ctx } = buatLingkungan();
+  const rek = ctx.impor_uraiSheet_(lembarContoh('KECAMATAN GAMBIR', [
+    ['Ketua', 'Andi Contoh, S.Pd.', 'SDN Gambir 01', '081200000101', 'andi@x.id'],
+    ['Wakil Ketua', '', '', '', ''],
+    ['Pemandu Koding (jika ada)', '-', '', '', ''],
+  ]), 'GAMBIR', 'BANK DATA CONTOH.xlsx');
+  assert.equal(rek.length, 1);
+  assert.equal(rek[0].nama, 'Andi Contoh, S.Pd.');
+  assert.equal(rek[0].jabatan, 'Ketua');
+  assert.equal(rek[0].wilayah_sumber, 'KECAMATAN GAMBIR');
+  assert.equal(JSON.stringify(rek[0]).includes('3171000000000001'), false); // NIK tidak dibaca
+  assert.equal(JSON.stringify(rek[0]).includes('199901012020121001'), false); // NIP tidak dibaca
+});
+
+test('impor: gabung orang sama, status, terapkan ke anggota, perbaikan manual', () => {
+  const env = siap();
+  env.call('anggota.daftar', DAFTAR_OK); // anggota lama, HP 081234567890
+  const rek = [
+    ...env.ctx.impor_uraiSheet_(lembarContoh('JAKARTA PUSAT 1', [
+      ['Ketua', 'Ani Contoh', 'SDN Gambir 01 Pagi', '\\*0812-0000-0001', 'ani@x.id'],
+      ['Sekretaris', 'Budi Contoh', 'SDN Gambir 01', '', ''],
+      ['Bendahara', 'Caca Contoh', 'SD Tidak Ada', '081200000003', ''],
+      ['Pemandu', 'Siti Aminah', 'SDN Gambir 01', '081234567890', ''],
+      ['Pemandu', 'Dedi Contoh', 'SDN Gambir 01', 0.085923553, ''],
+    ]), 'JP1', 'BANK DATA CONTOH.xlsx'),
+    ...env.ctx.impor_uraiSheet_(lembarContoh('KECAMATAN GAMBIR', [
+      ['Ketua', 'Budi Contoh, S.Pd.', 'SDN Gambir 01', '81,200,000,002', 'budi@x,id'],
+      ['Wakil', 'Ani Contoh', 'SDN Gambir 01', '081200000001', ''],
+    ]), 'GAMBIR', 'BANK DATA CONTOH.xlsx'),
+  ];
+  const hasil = env.ctx.impor_proses_(rek, env.ctx.ref_petaSekolah(), env.ctx.db_baca('anggota'));
+  const st = (nama, sheet) => hasil.find((h) => h.nama.startsWith(nama) && h.sumber_sheet === sheet);
+  assert.equal(st('Ani', 'JP1').status, 'SIAP');
+  assert.equal(st('Ani', 'JP1').npsn, '20100001');
+  assert.equal(st('Ani', 'JP1').hp, '081200000001');
+  assert.equal(st('Ani', 'GAMBIR').status, 'GANDA');
+  assert.equal(st('Budi', 'JP1').status, 'SIAP'); // HP diambil dari sheet GAMBIR
+  assert.equal(st('Budi', 'JP1').hp, '081200000002');
+  assert.equal(st('Budi', 'JP1').email, 'budi@x.id');
+  assert.equal(st('Budi', 'GAMBIR').status, 'GANDA');
+  assert.equal(st('Caca', 'JP1').status, 'SEKOLAH TIDAK COCOK');
+  assert.equal(st('Siti', 'JP1').status, 'SUDAH ANGGOTA');
+  assert.equal(st('Dedi', 'JP1').status, 'TANPA HP');
+
+  env.ctx.impor_tulisStaging_(hasil);
+  const r1 = env.ctx.terapkanImporPengurus();
+  assert.equal(r1.dipindahkan, 2);
+  const a = env.ctx.db_baca('anggota');
+  const namaBaru = a.rows.filter((r) => !env.ctx.db_barisKosong(r)).map((r) => r[a.kol.nama]);
+  assert.deepEqual(namaBaru.slice(1), ['Ani Contoh', 'Budi Contoh']);
+  assert.equal(a.rows[1][a.kol.hp], '081200000001');
+
+  // Perbaikan manual di sheet impor_pengurus lalu terapkan lagi
+  const s = env.ctx.db_baca('impor_pengurus');
+  const iCaca = s.rows.findIndex((r) => String(r[s.kol.nama]).startsWith('Caca'));
+  env.ctx.db_ubah(s, iCaca + 2, { npsn: '20100002' });
+  assert.equal(env.ctx.terapkanImporPengurus().dipindahkan, 1);
+  assert.equal(env.ctx.terapkanImporPengurus().dipindahkan, 0); // aman diulang
+
+  // Lanjut ke migrasi: semua pengurus baru mendapat nomor & aktif
+  const m = env.ctx.lengkapiAnggotaManual();
+  assert.equal(m.masalah.length, 0, m.masalah.join('\n'));
+  assert.equal(m.diubah.length, 3);
+  assert.equal(env.call('anggota.cari', { q: 'Caca Contoh' }).data.hasil[0].unit_kerja, 'SD Islam Cideng');
 });
 
 test('aksi tidak dikenal dan body rusak', () => {

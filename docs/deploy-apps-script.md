@@ -179,6 +179,28 @@ Nomor yang diketik di editor akan tertimpa saat `npm run push` berikutnya. Ini t
 
 Reset sandi menghasilkan **sandi sementara acak 8 karakter** yang ditampilkan sekali dan wajib diganti saat dipakai. Semua tindakan admin dicatat di sheet `log`.
 
+### Impor pengurus dari folder "BANK DATA PENGURUS"
+
+File `Impor` membaca file-file Excel susunan pengurus (satu sheet per wilayah/kecamatan) dari satu folder Drive. Fungsi ini hanya membaca kolom **JABATAN, NAMA LENGKAP, UNIT KERJA, NO HP, EMAIL**. NIK, NIP, dan NRK **tidak dibaca**. File yang namanya diawali "Copy of" dilewati.
+
+1. Pastikan kode terbaru sudah di-push (`npm run push`). Manifest mengaktifkan layanan lanjutan **Drive API v3**, jadi kalau clasp bertanya soal manifest, jawab **y**.
+2. Di editor, buka file **`Impor`**. Di fungsi `siapkanImporPengurus`, ganti `'ISI-ID-FOLDER'` dengan ID folder, yaitu bagian setelah `/folders/` pada link folder.
+3. Jalankan **`siapkanImporPengurus`**. Pertama kali, Google meminta izin akses Drive. Hasilnya ditulis ke sheet **`impor_pengurus`**:
+
+| Status | Arti | Tindakan |
+|---|---|---|
+| `SIAP` | HP valid, sekolah cocok dengan NPSN | Akan dipindahkan |
+| `SUDAH ANGGOTA` | HP, email, atau nama sudah ada di sheet anggota | Tidak dipindahkan. Kalau catatannya "Nama sama", periksa apakah memang orang yang sama |
+| `GANDA` | Orang yang sama muncul di sheet lain | Datanya sudah digabung ke baris pertama |
+| `TANPA HP` | HP kosong atau rusak | Minta HP ke pengurus wilayah, isi kolom `hp` |
+| `SEKOLAH TIDAK COCOK` | Unit kerja tidak ditemukan atau ambigu | Isi kolom `npsn` (kandidat ada di `catatan`) |
+
+4. Perbaiki kolom `hp`, `email`, atau `npsn` di sheet `impor_pengurus` kalau perlu.
+5. Jalankan **`terapkanImporPengurus`**. Baris yang valid dipindahkan ke `anggota` dan statusnya berubah menjadi `DIIMPOR`. Fungsi ini aman dijalankan ulang setelah perbaikan berikutnya.
+6. Jalankan **`periksaAnggotaManual`** lalu **`lengkapiAnggotaManual`** seperti biasa.
+
+**Perhatian:** menjalankan `siapkanImporPengurus` lagi akan **menimpa** sheet `impor_pengurus`, sehingga perbaikan manual di sana hilang. Perbaikan permanen sebaiknya dilakukan di file Excel sumbernya. Orang yang sudah menjadi anggota tidak akan diimpor dua kali.
+
 ## 6. Frontend (GitHub Pages)
 
 Folder `web/` diterbitkan otomatis oleh GitHub Actions (`.github/workflows/pages.yml`) setiap ada perubahan di `web/` yang di-push ke branch `main`.
