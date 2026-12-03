@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Masuk · KKGK-SD Provinsi DKI Jakarta</title>
+  <link rel="icon" href="img/logo-kkgk.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/masuk.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="wadah wadah-sempit">
+    <h1>Masuk Anggota</h1>
+    <p class="sub">Masuk untuk melihat dan memperbarui data keanggotaan Anda.</p>
+
+    <div id="pesan" hidden></div>
+
+    <form id="form-masuk" class="kartu" novalidate>
+      <div class="isian">
+        <label for="no">Nomor anggota</label>
+        <input id="no" type="text" autocomplete="username" required placeholder="KKGK-2026-00001-4" style="text-transform:uppercase">
+        <span class="bantuan">Lupa nomor? <a href="anggota.html">Cari di Daftar Anggota</a>.</span>
+      </div>
+      <div class="isian">
+        <label for="sandi">Kata sandi</label>
+        <input id="sandi" type="password" autocomplete="current-password" required>
+        <span class="bantuan">Belum pernah masuk? Kata sandi awal adalah 4 digit terakhir nomor HP Anda.</span>
+      </div>
+      <button class="tombol" type="submit" id="tombol-masuk">Masuk</button>
+    </form>
+
+    <p class="sub">Lupa kata sandi? Hubungi admin wilayah Anda untuk meminta reset kata sandi.</p>
+  </div>
+</main>
+</body>
+</html>

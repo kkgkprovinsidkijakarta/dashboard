@@ -116,7 +116,17 @@ Catatan untuk form pendaftaran:
 - Kolom HP menerima `08…`, `+62…`, atau `62…`, dengan atau tanpa spasi/strip.
 - Centang persetujuan data pribadi harus mengirim nilai boolean `true` dan menautkan ke halaman kebijakan privasi.
 
-## 5. Tes lokal
+## 5. Frontend (GitHub Pages)
+
+Folder `web/` diterbitkan otomatis oleh GitHub Actions (`.github/workflows/pages.yml`) setiap ada perubahan di `web/` yang di-push ke branch `main`.
+
+**Aktifkan sekali:** buka repo di GitHub → **Settings → Pages → Build and deployment → Source: GitHub Actions**. Setelah push berikutnya, situs tersedia di `https://kkgkprovinsidkijakarta.github.io/dashboard/`.
+
+- URL Web App ada di `web/js/config.js`. Kalau deployment Apps Script dibuat ulang dan URL-nya berubah, ganti di file ini.
+- Pratinjau lokal: `python -m http.server 5173 --directory web`, lalu buka `http://localhost:5173`. Pratinjau lokal memakai **API dan data sungguhan**. Jangan mengirim formulir pendaftaran dengan data palsu.
+- Sebelum situs dibuka untuk umum, **Kebijakan Privasi (`web/privasi.html`) wajib ditinjau**: lengkapi bagian `[ … ]` lalu hapus kotak "DRAF".
+
+## 6. Tes lokal
 
 Kode di `apps-script/` diuji di komputer dengan layanan Google tiruan:
 

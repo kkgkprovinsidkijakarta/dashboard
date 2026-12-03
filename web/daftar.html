@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pendaftaran Anggota · KKGK-SD Provinsi DKI Jakarta</title>
+  <link rel="icon" href="img/logo-kkgk.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/pemilih-sekolah.js" defer></script>
+  <script src="js/daftar.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="wadah wadah-sempit">
+    <h1>Pendaftaran Anggota</h1>
+    <p class="sub">Untuk guru kelas SD di DKI Jakarta. Nomor anggota langsung terbit setelah pendaftaran.</p>
+
+    <form id="form-daftar" novalidate>
+      <fieldset class="kartu">
+        <legend>Data diri</legend>
+        <div class="isian">
+          <label for="nama">Nama lengkap dan gelar</label>
+          <input id="nama" type="text" autocomplete="name" maxlength="150" required placeholder="contoh: Siti Aminah, S.Pd.">
+          <span class="bantuan">Tulis seperti yang akan dicantumkan di sertifikat.</span>
+        </div>
+        <div class="isian">
+          <label for="hp">Nomor HP / WhatsApp</label>
+          <input id="hp" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" required placeholder="08xxxxxxxxxx">
+          <span class="bantuan">Empat digit terakhir nomor ini menjadi kata sandi awal Anda.</span>
+        </div>
+        <div class="isian">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" maxlength="150" required placeholder="nama@contoh.com">
+          <span class="bantuan">Tuliskan email aktif yang masih Anda gunakan.</span>
+        </div>
+      </fieldset>
+
+      <fieldset class="kartu">
+        <legend>Sekolah tempat mengajar</legend>
+        <div id="pemilih-sekolah"></div>
+      </fieldset>
+
+      <div class="kartu">
+        <div class="isian centang">
+          <input id="setuju" type="checkbox" required>
+          <label for="setuju" style="font-weight:400">
+            Saya menyetujui pengumpulan dan pemrosesan data pribadi saya oleh KKGK-SD Provinsi DKI Jakarta
+            sesuai <a href="privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a>.
+          </label>
+        </div>
+        <div id="pesan" hidden></div>
+        <button class="tombol" type="submit" id="tombol-daftar">Daftar</button>
+      </div>
+    </form>
+
+    <section id="berhasil" class="kartu" hidden tabindex="-1">
+      <h2>Pendaftaran berhasil</h2>
+      <p>Selamat bergabung, <strong id="b-nama"></strong>. Nomor anggota Anda:</p>
+      <div class="nomor-besar" id="b-nomor"></div>
+      <dl class="ringkas">
+        <dt>Unit kerja</dt><dd id="b-unit"></dd>
+        <dt>Wilayah</dt><dd id="b-wilayah"></dd>
+      </dl>
+      <div class="pesan pesan-info">
+        Simpan nomor anggota ini. Kata sandi awal Anda adalah <strong>4 digit terakhir nomor HP</strong>.
+        Anda akan diminta menggantinya saat pertama kali masuk.
+      </div>
+      <div class="aksi">
+        <a class="tombol" id="b-masuk" href="masuk.html">Masuk sekarang</a>
+      </div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

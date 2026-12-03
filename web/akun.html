@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Akun Saya · KKGK-SD Provinsi DKI Jakarta</title>
+  <link rel="icon" href="img/logo-kkgk.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/pemilih-sekolah.js" defer></script>
+  <script src="js/akun.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="wadah wadah-sempit">
+    <h1>Akun Saya</h1>
+    <p class="sub" id="sapaan">Memuat data Anda…</p>
+    <div id="pesan" hidden></div>
+
+    <!-- Langkah 1: persetujuan data (anggota yang datanya diinput admin) -->
+    <section id="panel-persetujuan" class="kartu" hidden>
+      <h2>Persetujuan data pribadi</h2>
+      <p>Data keanggotaan Anda dimasukkan oleh pengurus. Sebelum melanjutkan, mohon baca
+        <a href="privasi.html" target="_blank" rel="noopener">Kebijakan Privasi</a> dan berikan persetujuan Anda.</p>
+      <div class="isian centang">
+        <input id="setuju" type="checkbox">
+        <label for="setuju" style="font-weight:400">Saya menyetujui pengumpulan dan pemrosesan data pribadi saya oleh KKGK-SD Provinsi DKI Jakarta sesuai Kebijakan Privasi.</label>
+      </div>
+      <button class="tombol" type="button" id="tombol-setuju">Setuju dan lanjutkan</button>
+    </section>
+
+    <!-- Langkah 2: ganti sandi (wajib saat pertama kali, opsional sesudahnya) -->
+    <section id="panel-sandi" class="kartu" hidden>
+      <h2 id="judul-sandi">Ganti kata sandi</h2>
+      <p id="info-sandi" hidden>Anda masih memakai kata sandi awal (4 digit terakhir nomor HP). Demi keamanan, gantilah sekarang.</p>
+      <form id="form-sandi" novalidate>
+        <div class="isian">
+          <label for="sandi-lama">Kata sandi saat ini</label>
+          <input id="sandi-lama" type="password" autocomplete="current-password">
+        </div>
+        <div class="isian">
+          <label for="sandi-baru">Kata sandi baru</label>
+          <input id="sandi-baru" type="password" autocomplete="new-password" minlength="6">
+          <span class="bantuan">Minimal 6 karakter dan bukan bagian dari nomor HP Anda.</span>
+        </div>
+        <div class="isian">
+          <label for="sandi-ulang">Ulangi kata sandi baru</label>
+          <input id="sandi-ulang" type="password" autocomplete="new-password">
+        </div>
+        <button class="tombol" type="submit" id="tombol-sandi">Simpan kata sandi</button>
+      </form>
+    </section>
+
+    <!-- Langkah 3: data keanggotaan -->
+    <section id="panel-profil" class="kartu" hidden>
+      <h2>Data keanggotaan</h2>
+      <div class="nomor-besar" id="p-nomor"></div>
+      <form id="form-profil" novalidate>
+        <div class="isian">
+          <label for="p-nama">Nama lengkap dan gelar</label>
+          <input id="p-nama" type="text" maxlength="150" autocomplete="name">
+        </div>
+        <div class="isian">
+          <label for="p-hp">Nomor HP / WhatsApp</label>
+          <input id="p-hp" type="tel" maxlength="20" autocomplete="tel">
+        </div>
+        <div class="isian">
+          <label for="p-email">Email</label>
+          <input id="p-email" type="email" maxlength="150" autocomplete="email">
+          <span class="bantuan">Tuliskan email aktif yang masih Anda gunakan.</span>
+        </div>
+        <div class="isian">
+          <span class="label">Sekolah</span>
+          <dl class="ringkas">
+            <dt>Unit kerja</dt><dd id="p-unit"></dd>
+            <dt>Kecamatan</dt><dd id="p-kecamatan"></dd>
+            <dt>Wilayah</dt><dd id="p-wilayah"></dd>
+          </dl>
+          <button class="tombol tombol-kedua tombol-kecil" type="button" id="tombol-ubah-sekolah">Ubah sekolah</button>
+          <div id="wadah-pemilih" hidden style="margin-top:12px"></div>
+        </div>
+        <div class="aksi">
+          <button class="tombol" type="submit" id="tombol-simpan">Simpan perubahan</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="aksi">
+      <button class="tombol tombol-kedua" type="button" id="tombol-keluar">Keluar</button>
+    </div>
+  </div>
+</main>
+</body>
+</html>
