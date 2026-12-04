@@ -127,7 +127,7 @@ function buatLingkungan() {
   };
   vm.createContext(ctx);
   const dir = path.join(__dirname, '..', 'apps-script');
-  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Kehadiran', 'Sertifikat', 'Impor', 'Api'].forEach((f) => {
+  ['Config', 'Util', 'Db', 'Setup', 'Referensi', 'Sesi', 'Anggota', 'Migrasi', 'Admin', 'Kegiatan', 'Kehadiran', 'Sertifikat', 'Rekap', 'Impor', 'Api'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), ctx, { filename: f + '.gs' });
   });
   const call = (action, data, token) => JSON.parse(
@@ -901,6 +901,64 @@ test('sertifikat: syarat selesai, hadir semua hari, dan tanda tangan', () => {
   const a = env.ctx.anggota_temukan_(ta, s1.data.no_anggota);
   env.ctx.db_ubah(ta, a.noBaris, { nama: 'Eka Manual, S.Pd.' });
   assert.equal(env.call('sertifikat.verifikasi', { kode: s1.data.kode }).data.nama, 'Eka Manual, S.Pd.');
+});
+
+// ---------- Dasbor rekap (tahap 8) ----------
+
+test('rekap: angka per lingkup pusat, kota, dan kecamatan', () => {
+  const { env, no, hariIni, nanti, tPusat, tKota, tKec } = siapHadir();
+  const id = hariIni.id_kegiatan;
+  env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.manual });
+  env.call('kehadiran.hadir', { id_kegiatan: id, no_anggota: no.seribu });
+  env.call('kehadiran.hadir', { id_kegiatan: id, non_anggota: { nama: 'Tamu', unit_kerja: 'SD Tamu', email: 't@x.id', persetujuan: true } });
+  const tahun = Number(hariIni.tanggal_mulai.slice(0, 4));
+  const tahunSama = nanti.tanggal_mulai.slice(0, 4) === hariIni.tanggal_mulai.slice(0, 4);
+
+  const p = env.call('admin.rekap', { tahun }, tPusat);
+  assert.equal(p.ok, true, p.error);
+  const bp = Object.fromEntries(p.data.baris.map((b) => [b.kunci, b]));
+  assert.deepEqual(Object.keys(bp).sort(), ['__provinsi', 'jakarta pusat wilayah i', 'kepulauan seribu']);
+  assert.equal(p.data.ringkas.anggota_aktif, 5);
+  assert.equal(p.data.ringkas.anggota_ikut, 2);
+  assert.equal(p.data.ringkas.kehadiran, 3);
+  assert.equal(p.data.ringkas.non_anggota, 1);
+  assert.equal(p.data.ringkas.peserta_unik, 3);
+  assert.equal(bp['jakarta pusat wilayah i'].anggota_aktif, 4);
+  assert.equal(bp['jakarta pusat wilayah i'].anggota_manual, 1);
+  assert.equal(bp['jakarta pusat wilayah i'].anggota_ikut, 1);
+  assert.equal(bp['kepulauan seribu'].anggota_ikut, 1);
+  assert.equal(bp.__provinsi.kegiatan, 1);
+  assert.equal(bp.__provinsi.kehadiran, 3);
+  assert.equal(bp.__provinsi.jp, 8);
+  if (tahunSama) {
+    assert.equal(bp['jakarta pusat wilayah i'].kegiatan, 1);
+    assert.equal(bp['jakarta pusat wilayah i'].kegiatan_menunggu, 1);
+  }
+  assert.equal(p.data.per_bulan.reduce((a, b) => a + b, 0), 3);
+  assert.ok(p.data.tahun_tersedia.includes(tahun));
+
+  // Kota: per kecamatan + baris tingkat kota; anggota Kepulauan Seribu & kegiatan provinsi tidak masuk
+  const k = env.call('admin.rekap', { tahun }, tKota).data;
+  const bk = Object.fromEntries(k.baris.map((b) => [b.kunci, b]));
+  assert.equal(k.ringkas.anggota_aktif, 4);
+  assert.equal(k.ringkas.kehadiran, 0);
+  assert.equal(bk.gambir.anggota_aktif, 4);
+  assert.equal(bk.gambir.anggota_ikut, 1); // ikut pelatihan provinsi tetap dihitung sebagai partisipasi
+  if (tahunSama) assert.equal(bk.__kota.kegiatan, 1);
+
+  // Kecamatan: hanya kecamatannya
+  const c = env.call('admin.rekap', { tahun }, tKec).data;
+  assert.deepEqual(c.baris.map((b) => b.kunci), ['gambir']);
+  assert.equal(c.ringkas.anggota_aktif, 4);
+  assert.equal(c.ringkas.kegiatan, 0);
+
+  // Tahun lain kosong untuk angka tahunan, anggota aktif tetap
+  const lalu = env.call('admin.rekap', { tahun: tahun - 1 }, tPusat).data;
+  assert.equal(lalu.ringkas.kehadiran, 0);
+  assert.equal(lalu.ringkas.anggota_baru, 0);
+  assert.equal(lalu.ringkas.anggota_aktif, 5);
+  assert.equal(env.call('admin.rekap', { tahun: 1999 }, tPusat).code, 'VALIDASI');
+  assert.equal(env.call('admin.rekap', {}).code, 'SESI');
 });
 
 // ---------- Impor pengurus (data contoh buatan) ----------

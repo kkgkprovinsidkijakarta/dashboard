@@ -65,11 +65,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ---------- Tab ----------
   function bukaTab(nama) {
-    ['kegiatan', 'anggota', 'admin', 'sandi'].forEach((t) => {
+    ['kegiatan', 'rekap', 'anggota', 'admin', 'sandi'].forEach((t) => {
       $('tab-' + t).classList.toggle('tombol-kedua', t !== nama);
     });
     tampil('isi-kegiatan', nama === 'kegiatan');
     if (nama === 'kegiatan') muatKegiatan();
+    tampil('isi-rekap', nama === 'rekap');
+    if (nama === 'rekap') muatRekapWilayah();
     tampil('isi-anggota', nama === 'anggota');
     tampil('isi-admin', nama === 'admin');
     tampil('panel-sandi', nama === 'sandi' || (saya && saya.wajib_ganti_sandi));
@@ -300,6 +302,77 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ---------- Dasbor rekap per wilayah ----------
+  let dataRekap = null;
+  const KOLOM_REKAP = [
+    ['nama', 'Wilayah'], ['anggota_aktif', 'Anggota aktif'], ['anggota_baru', 'Daftar tahun ini'],
+    ['anggota_ikut', 'Ikut pelatihan'], ['kegiatan', 'Kegiatan disetujui'], ['kegiatan_menunggu', 'Menunggu verifikasi'],
+    ['jp', 'Total JP'], ['kehadiran', 'Kehadiran'], ['peserta_unik', 'Peserta (orang)'], ['sertifikat', 'Sertifikat terbit'],
+  ];
+  const angka = (n) => Number(n || 0).toLocaleString('id-ID');
+  const persen = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '–');
+
+  async function muatRekapWilayah() {
+    const pilih = $('r-tahun');
+    $('r-isi').replaceChildren(el('tr', {}, el('td', { colspan: String(KOLOM_REKAP.length), class: 'memuat' }, 'Memuat…')));
+    $('r-csv').disabled = true;
+    try {
+      const r = await api('admin.rekap', pilih.value ? { tahun: Number(pilih.value) } : {});
+      dataRekap = r;
+      if (!pilih.options.length || ![...pilih.options].some((o) => Number(o.value) === r.tahun)) {
+        pilih.replaceChildren(...r.tahun_tersedia.map((t) => el('option', { value: String(t) }, String(t))));
+      }
+      pilih.value = String(r.tahun);
+      tampilRekapWilayah(r);
+    } catch (e) { galat(e); }
+  }
+  $('r-tahun').addEventListener('change', muatRekapWilayah);
+  $('r-muat').addEventListener('click', muatRekapWilayah);
+
+  function tampilRekapWilayah(r) {
+    const g = r.ringkas;
+    const lk = r.lingkup;
+    $('r-lingkup').textContent = lk.peran === 'pusat' ? 'Lingkup: seluruh DKI Jakarta, per wilayah sudin.'
+      : lk.peran === 'kota' ? 'Lingkup: ' + wilayahSingkat(lk.wilayah_sudin) + ', per kecamatan.'
+        : 'Lingkup: Kecamatan ' + lk.kecamatan + ' (' + wilayahSingkat(lk.wilayah_sudin) + ').';
+    const ubin = (judul, nilai, ket) => el('div', { class: 'kartu ubin-isi' },
+      el('div', { class: 'ubin-judul' }, judul), el('div', { class: 'ubin-nilai' }, nilai), ket ? el('div', { class: 'ubin-ket' }, ket) : null);
+    $('r-ubin').replaceChildren(
+      ubin('Anggota aktif', angka(g.anggota_aktif), angka(g.anggota_baru) + ' mendaftar tahun ' + r.tahun),
+      ubin('Ikut pelatihan ' + r.tahun, persen(g.anggota_ikut, g.anggota_aktif), angka(g.anggota_ikut) + ' dari ' + angka(g.anggota_aktif) + ' anggota'),
+      ubin('Kegiatan disetujui', angka(g.kegiatan), angka(g.jp) + ' JP' + (g.kegiatan_menunggu ? ' · ' + angka(g.kegiatan_menunggu) + ' menunggu verifikasi' : '')),
+      ubin('Kehadiran', angka(g.kehadiran), angka(g.peserta_unik) + ' orang · ' + angka(g.non_anggota) + ' non-anggota'),
+      ubin('Sertifikat terbit', angka(g.sertifikat)),
+      ubin('Sekolah diketik manual', angka(g.anggota_manual), 'anggota yang perlu dicocokkan ke data sekolah'));
+
+    const kolom = KOLOM_REKAP.map(([k, label]) => [k, k === 'nama' ? (lk.peran === 'pusat' ? 'Wilayah' : 'Kecamatan') : label]);
+    $('r-kepala').replaceChildren(el('tr', {}, kolom.map(([, label]) => el('th', {}, label))));
+    const sel = (b, k, label) => {
+      if (k === 'nama') return el('td', { 'data-label': label }, el('strong', {}, b.kunci.indexOf('__') === 0 ? b.nama : wilayahSingkat(b.nama)));
+      if (k === 'anggota_ikut') {
+        return el('td', { 'data-label': label }, angka(b[k]),
+          b.anggota_aktif ? el('span', { class: 'bantuan-sel' }, ' (' + persen(b[k], b.anggota_aktif) + ')') : null);
+      }
+      return el('td', { 'data-label': label, class: b[k] ? '' : 'nol' }, angka(b[k]));
+    };
+    const total = Object.assign({ kunci: '__total', nama: 'Total' }, g);
+    total.peserta_unik = g.peserta_unik;
+    $('r-isi').replaceChildren(
+      ...r.baris.map((b) => el('tr', {}, kolom.map(([k, label]) => sel(b, k, label)))),
+      el('tr', { class: 'baris-total' }, kolom.map(([k, label]) => sel(total, k, label))));
+    $('r-dibuat').textContent = 'Dihitung ' + r.dibuat + ' WIB.';
+    $('r-csv').disabled = false;
+  }
+
+  $('r-csv').addEventListener('click', () => {
+    const r = dataRekap;
+    if (!r) return;
+    const kepala = KOLOM_REKAP.map(([, label]) => label);
+    const isi = r.baris.map((b) => KOLOM_REKAP.map(([k]) => (k === 'nama' ? b.nama : b[k])));
+    isi.push(KOLOM_REKAP.map(([k]) => (k === 'nama' ? 'Total' : r.ringkas[k])));
+    unduhTabelCsv([kepala].concat(isi), 'rekap-' + r.tahun + '.csv');
+  });
+
   // ---------- Daftar hadir: link, QR, rekap ----------
   function bukaPanelHadir(judul, ...isi) {
     $('ph-judul').textContent = judul;
@@ -393,19 +466,23 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function unduhCsv(k, r) {
+  function unduhTabelCsv(baris, namaBerkas) {
     const sel = (v) => {
-      let s = String(v == null ? '' : v);
-      if (/^[=+\-@]/.test(s)) s = "'" + s; // cegah formula injection saat dibuka di Excel/Sheets
-      return '"' + s.replace(/"/g, '""') + '"';
+      let t = String(v == null ? '' : v);
+      if (/^[=+\-@]/.test(t)) t = "'" + t; // cegah formula injection saat dibuka di Excel/Sheets
+      return '"' + t.replace(/"/g, '""') + '"';
     };
-    const kepala = ['No', 'Tanggal', 'Waktu', 'Jenis', 'No. Anggota', 'Nama', 'Unit Kerja', 'Email (non-anggota)'];
-    const isi = r.daftar.map((d, i) => [i + 1, d.tanggal_sesi, d.waktu, d.jenis, d.no_anggota, d.nama, d.unit_kerja, d.email]);
-    const csv = '﻿' + [kepala].concat(isi).map((b) => b.map(sel).join(';')).join('\r\n');
-    const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'hadir-' + k.id_kegiatan + '.csv' });
+    const csv = '\uFEFF' + baris.map((b) => b.map(sel).join(';')).join('\r\n');
+    const a = el('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: namaBerkas });
     document.body.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function unduhCsv(k, r) {
+    const kepala = ['No', 'Tanggal', 'Waktu', 'Jenis', 'No. Anggota', 'Nama', 'Unit Kerja', 'Email (non-anggota)'];
+    const isi = r.daftar.map((d, i) => [i + 1, d.tanggal_sesi, d.waktu, d.jenis, d.no_anggota, d.nama, d.unit_kerja, d.email]);
+    unduhTabelCsv([kepala].concat(isi), 'hadir-' + k.id_kegiatan + '.csv');
   }
 
   // ---------- Tanda tangan sertifikat ----------

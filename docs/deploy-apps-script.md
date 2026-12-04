@@ -161,6 +161,16 @@ Tautan untuk peserta: `hadir.html?k=<id_kegiatan>`. Di panel admin, kegiatan yan
 
 Tanda tangan disimpan di folder Drive **"KKGK - Tanda Tangan Sertifikat (PRIVAT, jangan dibagikan)"** milik akun KKGK. Folder ini dibuat otomatis saat unggahan pertama, dan ID-nya disimpan di Script Properties `TTD_FOLDER_ID`. **Jangan bagikan folder ini.**
 
+**Dasbor rekap (tahap 8):**
+
+| `action` | `data` | Siapa | Hasil |
+|---|---|---|---|
+| `admin.rekap` | `tahun?` (bawaan: tahun ini) | semua admin | `ringkas`, `baris[]`, `per_bulan`, `tahun_tersedia`, `lingkup` |
+
+Baris mengikuti peran. Admin pusat mendapat satu baris per wilayah sudin ditambah baris "Provinsi". Admin kota mendapat satu baris per kecamatan ditambah baris "Tingkat kota". Admin kecamatan hanya mendapat kecamatannya sendiri.
+
+Anggota dan "ikut pelatihan" dihitung menurut **unit kerja anggota**. Kegiatan, kehadiran, JP, dan sertifikat dihitung menurut **penyelenggara**. Anggota aktif selalu jumlah saat ini. Angka lain mengikuti tahun yang dipilih: tanggal kegiatan, tanggal sesi, tanggal daftar, atau tanggal terbit.
+
 Semua penulisan ke sheet menambahkan `'` di depan teks yang diawali `= + - @`, supaya isian pengguna tidak dijalankan sebagai rumus.
 
 Kode error (`code`) yang perlu ditangani frontend:

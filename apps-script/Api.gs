@@ -62,6 +62,9 @@ function api_rute_() {
     'sertifikat.verifikasi': function (d) { return sert_verifikasi(d); },
     'admin.unggahTtd': function (d, req) { return sert_unggahTtd(d, req.token); },
     'admin.lihatTtd': function (d, req) { return sert_lihatTtd(d, req.token); },
+
+    // Dasbor rekap (tahap 8)
+    'admin.rekap': function (d, req) { return rekap_ambil(d, req.token); },
   };
 }
 

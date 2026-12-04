@@ -142,3 +142,14 @@ dl.ringkas dd { margin: 0; font-weight: 500; }
 .kotak-ttd { border: 1px dashed var(--garis); border-radius: 8px; padding: 12px; margin-bottom: 16px; background: repeating-conic-gradient(#f3f3f3 0 25%, #fff 0 50%) 0 0 / 16px 16px; text-align: center; }
 .kotak-ttd img { max-width: 100%; max-height: 160px; display: block; margin: 0 auto 6px; }
 .kotak-ttd .bantuan { color: var(--teks-lembut); font-size: .88rem; }
+
+/* Dasbor rekap */
+.ubin { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ubin .kartu { margin: 0; padding: 14px 16px; }
+.ubin-judul { color: var(--teks-lembut); font-size: .88rem; }
+.ubin-nilai { font-size: 1.8rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ubin-ket { color: var(--teks-lembut); font-size: .82rem; }
+#isi-rekap td { font-variant-numeric: tabular-nums; }
+#isi-rekap td.nol { color: var(--teks-lembut); }
+#isi-rekap .bantuan-sel { color: var(--teks-lembut); font-size: .85rem; }
+#isi-rekap tr.baris-total td { border-top: 2px solid var(--teks); font-weight: 700; background: var(--latar); }

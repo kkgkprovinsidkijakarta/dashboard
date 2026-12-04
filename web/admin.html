@@ -61,6 +61,7 @@
     <div id="utama" hidden>
       <div class="aksi" role="tablist" style="margin-bottom:16px">
         <button class="tombol tombol-kedua" type="button" data-tab="kegiatan" id="tab-kegiatan">Kegiatan</button>
+        <button class="tombol tombol-kedua" type="button" data-tab="rekap" id="tab-rekap">Rekap</button>
         <button class="tombol tombol-kedua" type="button" data-tab="anggota" id="tab-anggota">Anggota</button>
         <button class="tombol tombol-kedua" type="button" data-tab="admin" id="tab-admin">Akun Admin</button>
         <button class="tombol tombol-kedua" type="button" data-tab="sandi" id="tab-sandi">Ganti Sandi</button>
@@ -172,6 +173,34 @@
       </section>
 
       <!-- Tab Akun Admin -->
+      <!-- Tab Rekap -->
+      <section id="isi-rekap" hidden>
+        <div class="kartu baris" style="align-items:flex-end">
+          <div class="isian" style="margin:0">
+            <label for="r-tahun">Tahun</label>
+            <select id="r-tahun"></select>
+          </div>
+          <div style="flex:0 0 auto" class="aksi">
+            <button class="tombol tombol-kedua" type="button" id="r-muat">Muat ulang</button>
+            <button class="tombol" type="button" id="r-csv" disabled>Unduh CSV</button>
+          </div>
+        </div>
+        <p class="sub" id="r-lingkup"></p>
+        <div class="ubin" id="r-ubin"></div>
+        <div class="tabel-gulir kartu" style="padding:0">
+          <table class="responsif">
+            <thead id="r-kepala"></thead>
+            <tbody id="r-isi"></tbody>
+          </table>
+        </div>
+        <p class="sub" style="font-size:.88rem">
+          <strong>Anggota</strong> dan <strong>ikut pelatihan</strong> dihitung menurut unit kerja anggota.
+          Ikut pelatihan berarti pernah hadir di kegiatan mana pun pada tahun itu, siapa pun penyelenggaranya.
+          <strong>Kegiatan, kehadiran, JP, dan sertifikat</strong> dihitung menurut penyelenggara kegiatan.
+          <span id="r-dibuat"></span>
+        </p>
+      </section>
+
       <section id="isi-admin" hidden>
         <div class="tabel-gulir kartu" style="padding:0">
           <table class="responsif">
