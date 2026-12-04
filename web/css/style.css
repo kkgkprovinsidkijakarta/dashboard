@@ -153,3 +153,7 @@ dl.ringkas dd { margin: 0; font-weight: 500; }
 #isi-rekap td.nol { color: var(--teks-lembut); }
 #isi-rekap .bantuan-sel { color: var(--teks-lembut); font-size: .85rem; }
 #isi-rekap tr.baris-total td { border-top: 2px solid var(--teks); font-weight: 700; background: var(--latar); }
+
+/* Kartu anggota */
+.pratinjau-kartu { max-width: 480px; margin-bottom: 12px; }
+.pratinjau-kartu img { width: 100%; height: auto; display: block; filter: drop-shadow(0 4px 10px rgba(0,0,0,.15)); }

@@ -11,7 +11,9 @@
   <script src="js/ui.js" defer></script>
   <script src="js/pemilih-sekolah.js" defer></script>
   <script src="js/vendor/qrcode.js" defer></script>
+  <script src="js/pdf.js" defer></script>
   <script src="js/sertifikat.js" defer></script>
+  <script src="js/kartu.js" defer></script>
   <script src="js/akun.js" defer></script>
 </head>
 <body>
@@ -87,6 +89,16 @@
           <button class="tombol" type="submit" id="tombol-simpan">Simpan perubahan</button>
         </div>
       </form>
+    </section>
+
+    <section id="panel-kartu" class="kartu" hidden>
+      <h2>Kartu anggota digital</h2>
+      <div id="kartu-pratinjau" class="pratinjau-kartu"><p class="memuat">Menyiapkan kartu…</p></div>
+      <div class="aksi">
+        <button class="tombol" type="button" id="kartu-png">Unduh gambar (PNG)</button>
+        <button class="tombol tombol-kedua" type="button" id="kartu-pdf">Unduh PDF untuk dicetak</button>
+      </div>
+      <p class="sub" style="margin-top:8px;font-size:.88rem">QR pada kartu menampilkan status keanggotaan terkini. Kartu otomatis mengikuti data terbaru Anda.</p>
     </section>
 
     <section id="panel-riwayat" class="kartu" hidden>

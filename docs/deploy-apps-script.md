@@ -161,6 +161,14 @@ Tautan untuk peserta: `hadir.html?k=<id_kegiatan>`. Di panel admin, kegiatan yan
 
 Tanda tangan disimpan di folder Drive **"KKGK - Tanda Tangan Sertifikat (PRIVAT, jangan dibagikan)"** milik akun KKGK. Folder ini dibuat otomatis saat unggahan pertama, dan ID-nya disimpan di Script Properties `TTD_FOLDER_ID`. **Jangan bagikan folder ini.**
 
+**Kartu anggota (tahap 4b):**
+
+| `action` | `data` | Siapa | Hasil |
+|---|---|---|---|
+| `anggota.verifikasi` | `no_anggota` | publik | `{terdaftar, aktif, no_anggota, nama, unit_kerja, wilayah_sudin, tahun_daftar}`. Untuk anggota nonaktif hanya statusnya. Nomor yang salah format menghasilkan `format_salah: true`. |
+
+Kartu digambar di browser dari data `anggota.saya`, lalu diunduh sebagai PNG atau PDF berukuran kartu ID-1 (85,6 × 54 mm). QR di kartu mengarah ke `verifikasi.html?no=<nomor>`. Halaman yang sama memeriksa sertifikat lewat `?kode=SRT-…`.
+
 **Dasbor rekap (tahap 8):**
 
 | `action` | `data` | Siapa | Hasil |

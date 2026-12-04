@@ -297,6 +297,21 @@ function anggota_daftar(data) {
 }
 
 /**
+ * anggota.verifikasi — publik, untuk QR di kartu anggota (tahap 4b).
+ * data: { no_anggota } → { terdaftar, aktif, no_anggota, nama, unit_kerja, wilayah_sudin, tahun_daftar }
+ * Anggota nonaktif: hanya status, tanpa nama. HP/email tidak pernah dikirim.
+ */
+function anggota_verifikasi(data) {
+  const no = normalisasiNoAnggota(data.no_anggota);
+  const urai = uraiNoAnggota(no);
+  if (!urai) return { terdaftar: false, aktif: false, no_anggota: no, format_salah: true };
+  const a = anggota_temukan_(db_baca('anggota'), no);
+  if (!a) return { terdaftar: false, aktif: false, no_anggota: no };
+  if (!anggota_aktif_(a.obj)) return { terdaftar: true, aktif: false, no_anggota: no };
+  return Object.assign(anggota_publik_(a.obj), { terdaftar: true, aktif: true, tahun_daftar: urai.tahun });
+}
+
+/**
  * anggota.cari (publik)
  * data: { q } — minimal 3 huruf nama, atau nomor anggota (boleh sebagian, diawali "KKGK-").
  * Semua kata di q harus ada di nama (urutan bebas).

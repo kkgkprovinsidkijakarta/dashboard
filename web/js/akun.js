@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const { api, el, pesan, sibuk, sesi, wilayahSingkat, buatPemilihSekolah, sertifikat } = window.KKGK;
+  const { api, el, pesan, sibuk, sesi, wilayahSingkat, buatPemilihSekolah, sertifikat, kartu } = window.KKGK;
   const $ = (id) => document.getElementById(id);
   const kotakPesan = $('pesan');
   let profil = null;
@@ -60,11 +60,25 @@ document.addEventListener('DOMContentLoaded', () => {
     $('p-kecamatan').textContent = [profil.kelurahan, profil.kecamatan].filter(Boolean).join(', ') || '-';
     $('p-wilayah').textContent = wilayahSingkat(profil.wilayah_sudin) || '-';
     $('panel-riwayat').hidden = perluSetuju || perluSandi;
+    $('panel-kartu').hidden = perluSetuju || perluSandi;
+    if (!perluSetuju && !perluSandi) tampilKartu();
     if (!perluSetuju && !perluSandi) muatRiwayat();
     if (!profil.email && !perluSetuju && !perluSandi) {
       pesan(kotakPesan, 'Email Anda belum tercatat. Mohon lengkapi email aktif di bawah.', 'info');
     }
   }
+
+  // ---- Kartu anggota
+  async function tampilKartu() {
+    try {
+      const cv = await kartu.gambar(profil, false);
+      $('kartu-pratinjau').replaceChildren(el('img', { src: cv.toDataURL('image/png'), alt: 'Kartu anggota ' + profil.nama + ' ' + profil.no_anggota }));
+    } catch (e) {
+      $('kartu-pratinjau').replaceChildren(el('p', { class: 'sub' }, 'Pratinjau kartu gagal dibuat. ' + e.message));
+    }
+  }
+  $('kartu-png').addEventListener('click', (ev) => sibuk(ev.currentTarget, 'Menyiapkan…', () => kartu.unduhPng(profil)));
+  $('kartu-pdf').addEventListener('click', (ev) => sibuk(ev.currentTarget, 'Menyiapkan…', () => kartu.unduhPdf(profil)));
 
   // ---- Riwayat pelatihan & sertifikat
   const KET_SERTIFIKAT = {

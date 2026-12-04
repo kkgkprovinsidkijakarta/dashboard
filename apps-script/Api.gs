@@ -26,6 +26,7 @@ function api_rute_() {
     'anggota.gantiSandi': function (d, req) { return anggota_gantiSandi(d, req.token); },
     'anggota.setujuiData': function (d, req) { return anggota_setujuiData(d, req.token); },
     'anggota.keluar': function (d, req) { sesi_hapus(req.token); return true; },
+    'anggota.verifikasi': function (d) { return anggota_verifikasi(d); },
 
     // Admin (tahap 5a)
     'admin.login': function (d) { return admin_login(d); },

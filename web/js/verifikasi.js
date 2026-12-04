@@ -1,6 +1,6 @@
-// Halaman verifikasi sertifikat: verifikasi.html?kode=SRT-2026-XXXXXX
+// Halaman verifikasi: verifikasi.html?kode=SRT-2026-XXXXXX (sertifikat) atau ?no=KKGK-2026-00001-4 (anggota)
 document.addEventListener('DOMContentLoaded', () => {
-  const { api, el, pesan, sibuk, param, sertifikat } = window.KKGK;
+  const { api, el, pesan, sibuk, param, sertifikat, wilayahSingkat } = window.KKGK;
   const $ = (id) => document.getElementById(id);
   const kotakPesan = $('pesan');
 
@@ -29,13 +29,39 @@ document.addEventListener('DOMContentLoaded', () => {
         el('dt', {}, 'Diterbitkan'), el('dd', {}, sertifikat.tglPanjang(h.tanggal_terbit))));
   }
 
+  function tampilAnggota(h) {
+    const kotak = $('hasil');
+    kotak.hidden = false;
+    if (!h.aktif) {
+      kotak.className = 'kartu hasil-tidak';
+      kotak.replaceChildren(
+        el('h2', {}, h.terdaftar ? '❌ Keanggotaan tidak aktif' : '❌ Tidak terdaftar'),
+        el('p', {}, 'Nomor ', el('strong', {}, h.no_anggota || '-'),
+          h.terdaftar ? ' terdaftar, tetapi keanggotaannya sedang tidak aktif.'
+            : h.format_salah ? ' bukan nomor anggota yang valid (periksa penulisan dan digit terakhir).'
+              : ' tidak terdaftar sebagai anggota KKGK-SD Provinsi DKI Jakarta.'));
+      return;
+    }
+    kotak.className = 'kartu hasil-sah';
+    kotak.replaceChildren(
+      el('h2', {}, '✅ Anggota aktif'),
+      el('dl', { class: 'ringkas' },
+        el('dt', {}, 'Nomor anggota'), el('dd', {}, h.no_anggota),
+        el('dt', {}, 'Nama'), el('dd', {}, h.nama),
+        el('dt', {}, 'Unit kerja'), el('dd', {}, h.unit_kerja || '-'),
+        el('dt', {}, 'Wilayah'), el('dd', {}, wilayahSingkat(h.wilayah_sudin) || '-'),
+        el('dt', {}, 'Anggota sejak'), el('dd', {}, String(h.tahun_daftar))));
+  }
+
   async function periksa(kode) {
     pesan(kotakPesan, '');
     $('hasil').hidden = true;
-    if (!kode) { pesan(kotakPesan, 'Ketik kode sertifikat.', 'galat'); return; }
+    if (!kode) { pesan(kotakPesan, 'Ketik kode sertifikat atau nomor anggota.', 'galat'); return; }
+    const modeAnggota = /^KKGK-/.test(kode);
     await sibuk($('tombol-periksa'), 'Memeriksa…', async () => {
       try {
-        tampil(await api('sertifikat.verifikasi', { kode: kode }));
+        if (modeAnggota) tampilAnggota(await api('anggota.verifikasi', { no_anggota: kode }));
+        else tampil(await api('sertifikat.verifikasi', { kode: kode }));
       } catch (e) {
         pesan(kotakPesan, e.message, 'galat');
       }
@@ -45,10 +71,11 @@ document.addEventListener('DOMContentLoaded', () => {
   $('form-verifikasi').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const kode = $('kode').value.trim().toUpperCase();
-    history.replaceState(null, '', kode ? '?kode=' + encodeURIComponent(kode) : location.pathname);
+    const kunci = /^KKGK-/.test(kode) ? 'no' : 'kode';
+    history.replaceState(null, '', kode ? '?' + kunci + '=' + encodeURIComponent(kode) : location.pathname);
     periksa(kode);
   });
 
-  const awal = String(param('kode') || '').trim().toUpperCase();
+  const awal = String(param('kode') || param('no') || '').trim().toUpperCase();
   if (awal) { $('kode').value = awal; periksa(awal); }
 });

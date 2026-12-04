@@ -961,6 +961,28 @@ test('rekap: angka per lingkup pusat, kota, dan kecamatan', () => {
   assert.equal(env.call('admin.rekap', {}).code, 'SESI');
 });
 
+// ---------- Verifikasi keanggotaan (tahap 4b) ----------
+
+test('anggota.verifikasi: aktif tampil nama, nonaktif hanya status, tanpa HP/email', () => {
+  const { env, no, tPusat } = siapKegiatan();
+  const v = env.call('anggota.verifikasi', { no_anggota: ' ' + no.manual.toLowerCase() });
+  assert.equal(v.ok, true, v.error);
+  assert.equal(v.data.aktif, true);
+  assert.equal(v.data.nama, 'Eka Manual');
+  assert.equal(v.data.unit_kerja, 'SD Bintang Gambir');
+  assert.equal(v.data.tahun_daftar, Number(no.manual.slice(5, 9)));
+  assert.equal(v.data.hp, undefined);
+  assert.equal(v.data.email, undefined);
+  assert.equal(env.call('anggota.verifikasi', { no_anggota: 'KKGK-2026-1-0' }).data.format_salah, true);
+  const urutBesar = 'KKGK-2026-99999-' + env.ctx.luhnCheckDigit('202699999');
+  assert.deepEqual(env.call('anggota.verifikasi', { no_anggota: urutBesar }).data, { terdaftar: false, aktif: false, no_anggota: urutBesar });
+  env.call('admin.ubahStatusAnggota', { no_anggota: no.manual, status: 'nonaktif' }, tPusat);
+  const n = env.call('anggota.verifikasi', { no_anggota: no.manual }).data;
+  assert.equal(n.terdaftar, true);
+  assert.equal(n.aktif, false);
+  assert.equal(n.nama, undefined);
+});
+
 // ---------- Impor pengurus (data contoh buatan) ----------
 
 test('impor: pembersihan HP, email, dan kunci sekolah', () => {
